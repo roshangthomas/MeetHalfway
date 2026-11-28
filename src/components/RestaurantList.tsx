@@ -14,6 +14,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RatingDisplay } from './RatingDisplay';
 import { ImageCarousel } from './ImageCarousel';
+import { FairnessBadge } from './FairnessBadge';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
 import { renderPriceLevelText, isBusinessOpen, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from '../utils';
 
@@ -90,28 +91,6 @@ const RestaurantCard = React.memo<{
         });
     };
 
-    // --- Fairness badge ---
-    const renderFairnessBadge = () => {
-        if (restaurant.maxTimeDifference === undefined) return null;
-
-        let badgeColor: string = COLORS.SUCCESS;
-        let badgeText = 'Very Fair';
-
-        if (restaurant.maxTimeDifference > 15) {
-            badgeColor = COLORS.ERROR;
-            badgeText = 'Uneven';
-        } else if (restaurant.maxTimeDifference > 5) {
-            badgeColor = COLORS.WARNING;
-            badgeText = 'Somewhat Fair';
-        }
-
-        return (
-            <View style={[styles.fairnessBadge, { backgroundColor: badgeColor }]}>
-                <Text style={styles.fairnessBadgeText}>{badgeText}</Text>
-            </View>
-        );
-    };
-
     // --- Build the info line: ★ 4.0 (146) · $$ · Orinda ---
     const priceText = renderPriceLevelText(restaurant.priceLevel);
     const shortLocation = getShortLocation(restaurant.address);
@@ -141,7 +120,7 @@ const RestaurantCard = React.memo<{
                         isSaved={isSaved}
                         onToggleSave={onToggleSave}
                     />
-                    {renderFairnessBadge()}
+                    <FairnessBadge maxTimeDifference={restaurant.maxTimeDifference} style={styles.fairnessBadge} />
                 </View>
 
                 <View style={styles.contentContainer}>
@@ -257,14 +236,6 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 12,
         right: 12,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 14,
-    },
-    fairnessBadgeText: {
-        color: COLORS.SURFACE,
-        fontSize: 12,
-        fontWeight: '600',
     },
     // --- Content ---
     contentContainer: {

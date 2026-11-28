@@ -93,6 +93,8 @@ export const MAX_CATEGORIES = Object.keys(PLACE_CATEGORY_LABELS).length;
 
 export type SortOption = 'distance' | 'rating' | 'price' | 'travelTimeDiff';
 
+export type FairnessLevel = 'very-fair' | 'fair' | 'uneven' | 'unknown';
+
 export type RootStackParamList = {
     Home: {
         newLocation?: Location;

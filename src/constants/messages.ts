@@ -29,5 +29,11 @@ export const INFO_MESSAGES = {
     HOURS_NOT_AVAILABLE: 'Hours not available',
 } as const;
 
+export const FAIRNESS_LABELS = {
+    'very-fair': 'Very Fair',
+    fair: 'Somewhat Fair',
+    uneven: 'Uneven',
+} as const;
+
 export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;
 export type InfoMessageKey = keyof typeof INFO_MESSAGES;

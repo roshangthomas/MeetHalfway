@@ -17,6 +17,12 @@ export const SEARCH_RADIUS = {
     MAX: 50000,
 } as const;
 
+/** Spread between the longest and shortest trip (minutes) for each fairness level. */
+export const FAIRNESS_THRESHOLDS = {
+    VERY_FAIR: 5,
+    FAIR: 15,
+} as const;
+
 export const MAX_RESULTS = {
     RESTAURANTS: 20,
     PREDICTIONS: 5,

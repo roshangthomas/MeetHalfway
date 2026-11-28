@@ -31,6 +31,7 @@ import {
 import { RatingDisplay } from '../components/RatingDisplay';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { FairnessBadge } from '../components/FairnessBadge';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -127,28 +128,6 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
 
     const todayHours = getTodayHours(detailedRestaurant.businessHours);
 
-    // --- Fairness badge ---
-    const renderFairnessBadge = () => {
-        if (detailedRestaurant.maxTimeDifference === undefined) return null;
-
-        let badgeColor: string = COLORS.SUCCESS;
-        let badgeText = 'Very Fair';
-
-        if (detailedRestaurant.maxTimeDifference > 15) {
-            badgeColor = COLORS.ERROR;
-            badgeText = 'Uneven';
-        } else if (detailedRestaurant.maxTimeDifference > 5) {
-            badgeColor = COLORS.WARNING;
-            badgeText = 'Somewhat Fair';
-        }
-
-        return (
-            <View style={[styles.fairnessBadge, { backgroundColor: badgeColor }]}>
-                <Text style={styles.fairnessBadgeText}>{badgeText}</Text>
-            </View>
-        );
-    };
-
     // --- Business hours ---
     const renderBusinessHours = () => {
         if (!detailedRestaurant.businessHours || detailedRestaurant.businessHours.length === 0) {
@@ -243,7 +222,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                 </View>
 
                 <View style={styles.fairnessBadgeRow}>
-                    {renderFairnessBadge()}
+                    <FairnessBadge maxTimeDifference={detailedRestaurant.maxTimeDifference} />
                 </View>
 
                 <View style={styles.divider} />
@@ -519,16 +498,6 @@ const styles = StyleSheet.create({
     fairnessBadgeRow: {
         alignItems: 'center',
         marginTop: SPACING.MEDIUM,
-    },
-    fairnessBadge: {
-        paddingHorizontal: SPACING.MEDIUM,
-        paddingVertical: SPACING.XS,
-        borderRadius: BORDER_RADIUS.XL,
-    },
-    fairnessBadgeText: {
-        color: COLORS.SURFACE,
-        fontSize: FONT_SIZES.SMALL,
-        fontWeight: '600',
     },
 
     // --- Address row ---
