@@ -29,6 +29,7 @@ type ChangeLocationScreenProps = NativeStackScreenProps<RootStackParamList, 'Cha
 export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navigation, route }) => {
     const [userAddress, setUserAddress] = useState('');
     const [userPlaceId, setUserPlaceId] = useState<string | null>(null);
+    const [userSessionToken, setUserSessionToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -109,7 +110,8 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
         setError(null);
 
         try {
-            const geocodedLocation = await resolveLocation(userAddress, userPlaceId);
+            const geocodedLocation = await resolveLocation(userAddress, userPlaceId, userSessionToken);
+            setUserSessionToken(null); // the lookup ended this autocomplete session
 
             navigation.navigate('Home', {
                 newLocation: geocodedLocation,
@@ -191,8 +193,9 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
                                             setUserAddress(text);
                                             setUserPlaceId(null);
                                         }}
-                                        onPlaceSelected={(placeId, description) => {
+                                        onPlaceSelected={(placeId, description, sessionToken) => {
                                             setUserPlaceId(placeId);
+                                            setUserSessionToken(sessionToken);
                                             setUserAddress(description);
                                         }}
                                         placeholder="Enter your location..."

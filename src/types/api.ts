@@ -217,86 +217,11 @@ export const isPlacesAutocompleteResponse = (value: unknown): value is PlacesAut
         isArrayOf(v, isAutocompleteSuggestion));
 
 // ---------------------------------------------------------------------------
-// Legacy Places web service (being replaced by Places API (New))
+// App-facing autocomplete prediction
 // ---------------------------------------------------------------------------
 
-export interface GooglePlacesResponse {
-    results: GooglePlaceResult[];
-    status: string;
-}
-
-export interface GooglePlaceResult {
-    place_id: string;
-    name: string;
-    rating?: number;
-    vicinity?: string;
-    geometry: {
-        location: LatLngLiteral;
-    };
-    photos?: {
-        photo_reference: string;
-    }[];
-    user_ratings_total?: number;
-    price_level?: number;
-    types?: string[];
-}
-
-export interface GooglePlacesAutocompleteResponse {
-    predictions: PlacePrediction[];
-    status: string;
-}
-
+/** One autocomplete row: the text to show and the place it resolves to. */
 export interface PlacePrediction {
     description: string;
     place_id: string;
-}
-
-export interface GooglePlaceDetailsResponse {
-    result: {
-        formatted_phone_number?: string;
-        opening_hours?: {
-            weekday_text?: string[];
-        };
-        editorial_summary?: {
-            overview?: string;
-        };
-    };
-    status: string;
-}
-
-export interface GooglePlaceDetailsGeoResponse {
-    result: {
-        geometry: { location: LatLngLiteral };
-        formatted_address: string;
-    };
-    status: string;
-}
-
-const isLegacyPlaceResult = (value: unknown): value is GooglePlaceResult =>
-    isRecord(value) &&
-    isString(value.place_id) &&
-    isString(value.name) &&
-    isRecord(value.geometry) &&
-    isLatLng(value.geometry.location);
-
-export const isLegacyPlacesResponse = (value: unknown): value is GooglePlacesResponse =>
-    hasStatus(value) && isArrayOf(value.results, isLegacyPlaceResult);
-
-export const isLegacyAutocompleteResponse = (value: unknown): value is GooglePlacesAutocompleteResponse =>
-    hasStatus(value) &&
-    isArrayOf(value.predictions, (p): p is PlacePrediction => isRecord(p) && isString(p.description) && isString(p.place_id));
-
-export const isLegacyPlaceDetailsResponse = (value: unknown): value is GooglePlaceDetailsResponse =>
-    hasStatus(value) && isRecord(value.result);
-
-export const isLegacyPlaceDetailsGeoResponse = (value: unknown): value is GooglePlaceDetailsGeoResponse =>
-    hasStatus(value) &&
-    isRecord(value.result) &&
-    isRecord(value.result.geometry) &&
-    isLatLng(value.result.geometry.location) &&
-    isString(value.result.formatted_address);
-
-export interface TravelInfo {
-    distance: string;
-    duration: string;
 }

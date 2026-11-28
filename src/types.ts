@@ -50,11 +50,8 @@ export interface PlaceDetails {
     editorialSummary: string | null;
 }
 
-/**
- * A venue with travel times and ranking. Final shape of `Restaurant`; the screens switch over
- * to it when the UI is wired to the new data layer.
- */
-export interface ScoredVenue extends PlaceSummary {
+/** A venue with travel times and ranking, as the results and detail screens show it. */
+export interface Restaurant extends PlaceSummary {
     /** Same order as the participants; index 0 is the user. */
     travel: ParticipantTravel[];
     /** Minutes; null when any travel time is unknown. */
@@ -63,36 +60,11 @@ export interface ScoredVenue extends PlaceSummary {
     averageTravelTime: number | null;
     /** Ranking score, higher is better. */
     score: number;
+    // Detail-only fields, filled in by the detail screen.
     phoneNumber?: string | null;
     openingHours?: OpeningHours | null;
     utcOffsetMinutes?: number | null;
     editorialSummary?: string | null;
-}
-
-export interface Restaurant {
-    id: string;
-    name: string;
-    latitude: number;
-    longitude: number;
-    rating?: number;
-    address?: string;
-    distance?: string;
-    duration?: string;
-    photoUrl?: string;
-    photoUrls?: string[];
-    totalRatings?: number;
-    priceLevel?: number;
-    types?: string[];
-    travelTimes?: number[];
-    distances?: string[];
-    durations?: string[];
-    maxTimeDifference?: number;
-    totalTravelTime?: number;
-    fairnessScore?: number;
-    score?: number;
-    phoneNumber?: string;
-    businessHours?: string[];
-    editorialSummary?: string;
 }
 
 export type TravelMode = 'driving' | 'walking' | 'transit' | 'bicycling';
@@ -112,7 +84,7 @@ export const PLACE_CATEGORY_LABELS: Record<PlaceCategory, string> = {
 export const MIN_CATEGORIES = 1;
 export const MAX_CATEGORIES = Object.keys(PLACE_CATEGORY_LABELS).length;
 
-export type SortOption = 'distance' | 'rating' | 'price' | 'travelTimeDiff';
+export type SortOption = 'recommended' | 'distance' | 'rating' | 'price' | 'travelTimeDiff';
 
 export type FairnessLevel = 'very-fair' | 'fair' | 'uneven' | 'unknown';
 
@@ -124,7 +96,8 @@ export type RootStackParamList = {
     Results: {
         restaurants: Restaurant[];
         participants: Participant[];
-        midpointLocation: Location;
+        /** The point the venues were searched around. */
+        searchCenter: Location;
         travelMode: TravelMode;
     };
     RestaurantDetail: {

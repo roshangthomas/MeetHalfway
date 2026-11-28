@@ -30,6 +30,7 @@ type LocationPermissionScreenProps = NativeStackScreenProps<RootStackParamList, 
 export function LocationPermissionScreen({ navigation }: LocationPermissionScreenProps) {
   const [userAddress, setUserAddress] = useState('');
   const [userPlaceId, setUserPlaceId] = useState<string | null>(null);
+  const [userSessionToken, setUserSessionToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settingsOpened, setSettingsOpened] = useState(false);
@@ -94,7 +95,8 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
     setError(null);
 
     try {
-      const geocodedLocation = await resolveLocation(userAddress, userPlaceId);
+      const geocodedLocation = await resolveLocation(userAddress, userPlaceId, userSessionToken);
+      setUserSessionToken(null); // the lookup ended this autocomplete session
 
       navigation.reset({
         index: 0,
@@ -231,8 +233,9 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
                     setUserAddress(text);
                     setUserPlaceId(null);
                   }}
-                  onPlaceSelected={(placeId, description) => {
+                  onPlaceSelected={(placeId, description, sessionToken) => {
                     setUserPlaceId(placeId);
+                    setUserSessionToken(sessionToken);
                     setUserAddress(description);
                   }}
                   placeholder="Enter your location..."

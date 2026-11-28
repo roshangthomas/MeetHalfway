@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../api/apiErrors';
 import { ERROR_MESSAGES } from '../constants/messages';
 import { MAX_RESULTS, SEARCH_RADIUS } from '../constants/map';
-import { Location, Participant, PlaceCategory, PlaceSummary, ScoredVenue, TravelMode } from '../types';
+import { Location, Participant, PlaceCategory, PlaceSummary, Restaurant, TravelMode } from '../types';
 import { isAppError, isCancellation, toUserMessage } from '../utils/errors';
 import { haversineDistance } from '../utils/geo';
 import { logger } from '../utils/logger';
@@ -25,7 +25,7 @@ export interface MeetingSearchInput {
 }
 
 export type MeetingSearchResult =
-    | { kind: 'results'; restaurants: ScoredVenue[]; participants: Participant[]; searchCenter: Location }
+    | { kind: 'results'; restaurants: Restaurant[]; participants: Participant[]; searchCenter: Location }
     | { kind: 'empty'; message: string }
     | { kind: 'error'; message: string };
 
@@ -113,7 +113,7 @@ async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSi
     });
     throwIfAborted(signal);
 
-    const restaurants: ScoredVenue[] = candidates
+    const restaurants: Restaurant[] = candidates
         .map((venue, index) => {
             const venueTravel = travel[index] ?? [];
             return { ...venue, travel: venueTravel, ...scoreVenue(venueTravel, venue.rating) };

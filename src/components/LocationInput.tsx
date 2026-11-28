@@ -9,7 +9,7 @@ import {
     Platform,
     Keyboard,
 } from 'react-native';
-import { getPlacePredictions } from '../services/places';
+import { getPlacePredictions } from '../services/autocomplete';
 import { COLORS, MAX_RESULTS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
 import { logger, generateSessionToken } from '../utils';
 import { useDebounce } from '../hooks/useDebounce';
@@ -18,7 +18,8 @@ import { PlacePrediction } from '../types/api';
 interface LocationInputProps {
     value: string | null;
     onChangeText: (text: string) => void;
-    onPlaceSelected?: (placeId: string, description: string) => void;
+    /** `sessionToken` must be sent with the place lookup that resolves `placeId`. */
+    onPlaceSelected?: (placeId: string, description: string, sessionToken: string) => void;
     placeholder: string;
     onInputFocus?: () => void;
     userLocation?: { latitude: number; longitude: number } | null;
@@ -51,18 +52,10 @@ export const LocationInput: React.FC<LocationInputProps> = ({
         const fetchPredictions = async () => {
             if (debouncedValue && debouncedValue.length > 2) {
                 try {
-                    const options: {
-                        sessionToken: string;
-                        location?: string;
-                        radius?: number;
-                    } = {
+                    const results = await getPlacePredictions(debouncedValue, {
                         sessionToken: sessionTokenRef.current,
-                    };
-                    if (userLocation) {
-                        options.location = `${userLocation.latitude},${userLocation.longitude}`;
-                        options.radius = 50000;
-                    }
-                    const results = await getPlacePredictions(debouncedValue, options);
+                        bias: userLocation ?? null,
+                    });
                     if (cancelled) return;
                     setPredictions(results.slice(0, MAX_RESULTS.PREDICTIONS));
                     setShowPredictions(true);
@@ -93,7 +86,7 @@ export const LocationInput: React.FC<LocationInputProps> = ({
 
     const handleSelectPrediction = (prediction: PlacePrediction) => {
         onChangeText(prediction.description);
-        onPlaceSelected?.(prediction.place_id, prediction.description);
+        onPlaceSelected?.(prediction.place_id, prediction.description, sessionTokenRef.current);
         clearAllDropdowns();
     };
 

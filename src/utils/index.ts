@@ -1,6 +1,5 @@
 export { openLocationSettings } from './settings';
-export { formatAddressForDisplay, formatPlaceType, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
-export { parseDurationToMinutes, formatMinutesToDuration } from './duration';
+export { formatAddressForDisplay, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
 export { logger } from './logger';
 export {
     AppError,
@@ -11,13 +10,7 @@ export {
     isKnownErrorMessage,
 } from './errors';
 export { renderPriceLevelText, priceLevelFromApi } from './priceLevel';
-export {
-    convertTimeToMinutes,
-    getGoogleDayIndex,
-    parseBusinessHours,
-    isBusinessOpen,
-    getTodayHours,
-} from './businessHours';
+export { getTodayHoursText, getVenueWeekdayIndex, splitWeekdayDescription } from './businessHours';
 export {
     getAppleMapsDirectionFlag,
     getDirectionsUrl,
@@ -27,4 +20,7 @@ export {
 export { generateSessionToken } from './sessionToken';
 export { buildPhotoUrl } from './photos';
 export { haversineDistance } from './geo';
+export { getFairnessLevel } from './fairness';
+export { sortRestaurants, filterRestaurants } from './sortRestaurants';
+export { decodePolyline } from './polyline';
 export { hapticLight, hapticMedium, hapticSuccess, hapticSelection } from './haptics';

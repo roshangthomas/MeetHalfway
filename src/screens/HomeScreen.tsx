@@ -20,14 +20,11 @@ import {
     getLastKnownLocation,
     getLocationFromCache,
     saveLocationToCache,
-    calculateMidpoint,
-    calculateRoadMidpoint,
-    findOptimalMeetingPlaces,
 } from '../services/location';
-import { searchRestaurants, getTravelInfo } from '../services/places';
-import { Location, Restaurant, TravelMode, PlaceCategory, Participant, RootStackParamList } from '../types';
+import { useMeetingSearch } from '../hooks/useMeetingSearch';
+import { Location, TravelMode, PlaceCategory, RootStackParamList } from '../types';
 import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, MAX_RESULTS, MAX_PARTICIPANTS, PARTICIPANT_COLORS } from '../constants';
+import { ERROR_MESSAGES, MAX_PARTICIPANTS, PARTICIPANT_COLORS } from '../constants';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { LoadingOverlay } from '../components/LoadingOverlay';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -36,7 +33,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants';
 import { useLocationPermission } from '../hooks/useLocationPermission';
 import { formatAddressForDisplay, logger, hapticMedium, hapticLight } from '../utils';
-import { resolveLocation } from '../services/geocoding';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import StaticMapPreview from '../components/StaticMapPreview';
 
@@ -45,6 +41,8 @@ type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
 interface ParticipantEntry {
     address: string;
     placeId: string | null;
+    /** Autocomplete session token of the selected prediction; consumed by the search. */
+    sessionToken: string | null;
 }
 
 const STORAGE_KEYS = {
@@ -58,11 +56,11 @@ if (Platform.OS === 'android') {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => {
     const [participants, setParticipants] = useState<ParticipantEntry[]>([
-        { address: '', placeId: null },
+        { address: '', placeId: null, sessionToken: null },
     ]);
     const [userAddress, setUserAddress] = useState<string | null>(null);
     const [userLocation, setUserLocation] = useState<Location | null>(null);
-    const [loading, setLoading] = useState(false);
+    const { isSearching: loading, search: runMeetingSearch, cancel: cancelSearch } = useMeetingSearch();
     const [locationLoading, setLocationLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [travelMode, setTravelMode] = useState<TravelMode>('driving');
@@ -256,7 +254,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         if (participants.length < MAX_PARTICIPANTS - 1) {
             hapticLight();
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            setParticipants(prev => [...prev, { address: '', placeId: null }]);
+            setParticipants(prev => [...prev, { address: '', placeId: null, sessionToken: null }]);
         }
     };
 
@@ -272,136 +270,42 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
             setError(ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE);
             return;
         }
-
-        const emptyParticipant = participants.find(p => !p.address.trim());
-        if (emptyParticipant) {
+        if (participants.some(p => !p.address.trim())) {
             setError(ERROR_MESSAGES.PARTNER_LOCATION_INVALID);
             return;
         }
 
-        setLoading(true);
         setError(null);
+        const result = await runMeetingSearch({
+            user: { location: userLocation, address: userAddress || 'Current Location' },
+            others: participants.map((p, i) => ({
+                name: participants.length === 1 ? 'Them' : `Them ${i + 1}`,
+                address: p.address,
+                placeId: p.placeId,
+                sessionToken: p.sessionToken,
+            })),
+            travelMode,
+            categories: selectedCategories,
+        });
+        // null: cancelled or replaced by a newer search, so leave the screen alone.
+        if (!result) {
+            return;
+        }
 
-        try {
-            const resolvedLocations: Location[] = [];
-            for (const p of participants) {
-                try {
-                    const loc = await resolveLocation(p.address, p.placeId);
-                    resolvedLocations.push(loc);
-                } catch (geocodeError) {
-                    if (geocodeError instanceof Error) {
-                        setError(geocodeError.message);
-                    } else {
-                        setError(ERROR_MESSAGES.GEOCODING_FAILED);
-                    }
-                    setLoading(false);
-                    return;
-                }
-            }
+        // The place lookups ended these autocomplete sessions; never reuse their tokens.
+        setParticipants(prev => prev.map(p => ({ ...p, sessionToken: null })));
 
-            const allLocations = [userLocation, ...resolvedLocations];
-
-            const allParticipants: Participant[] = [
-                { name: 'You', address: userAddress || 'Current Location', location: userLocation },
-                ...participants.map((p, i) => ({
-                    name: participants.length === 1 ? 'Them' : `Them ${i + 1}`,
-                    address: p.address,
-                    placeId: p.placeId,
-                    location: resolvedLocations[i],
-                })),
-            ];
-
-            let midpoint: Location;
-            try {
-                midpoint = await calculateRoadMidpoint(allLocations);
-            } catch (midpointError) {
-                logger.warn('Road midpoint calculation failed, falling back to simple midpoint', midpointError);
-                midpoint = calculateMidpoint(allLocations);
-            }
-
-            let optimizedRestaurants: Restaurant[] | undefined;
-            try {
-                optimizedRestaurants = await findOptimalMeetingPlaces(
-                    allLocations,
-                    travelMode,
-                    selectedCategories,
-                    MAX_RESULTS.RESTAURANTS
-                );
-            } catch (searchError) {
-                logger.warn('Optimized venue search failed, falling back to simple search', searchError);
-                let allRestaurants: Restaurant[] = [];
-
-                try {
-                    for (const category of selectedCategories) {
-                        const categoryRestaurants = await searchRestaurants(midpoint, category);
-                        allRestaurants = [...allRestaurants, ...categoryRestaurants];
-                    }
-                } catch (err) {
-                    if (err instanceof Error) {
-                        setError(err.message);
-                    } else {
-                        setError(ERROR_MESSAGES.RESTAURANT_SEARCH_FAILED);
-                    }
-                    setLoading(false);
-                    return;
-                }
-
-                if (allRestaurants.length === 0) {
-                    navigation.navigate('NoResults', {
-                        errorMessage: ERROR_MESSAGES.NO_PLACES_FOUND,
-                    });
-                    setLoading(false);
-                    return;
-                }
-
-                allRestaurants = allRestaurants.filter((restaurant, index, self) =>
-                    index === self.findIndex((r) => r.id === restaurant.id)
-                );
-
-                allRestaurants.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-                allRestaurants = allRestaurants.slice(0, MAX_RESULTS.RESTAURANTS);
-
-                const travelPromises = allRestaurants.map(async (restaurant) => {
-                    try {
-                        const restaurantLocation: Location = {
-                            latitude: restaurant.latitude,
-                            longitude: restaurant.longitude
-                        };
-                        const travelInfo = await getTravelInfo(userLocation, restaurantLocation, travelMode);
-                        restaurant.distance = travelInfo.distance;
-                        restaurant.duration = travelInfo.duration;
-                        return restaurant;
-                    } catch {
-                        restaurant.distance = 'Unknown';
-                        restaurant.duration = 'Unknown';
-                        return restaurant;
-                    }
-                });
-
-                optimizedRestaurants = await Promise.all(travelPromises);
-            }
-
-            if (!optimizedRestaurants || optimizedRestaurants.length === 0) {
-                navigation.navigate('NoResults', {
-                    errorMessage: ERROR_MESSAGES.NO_PLACES_FOUND_GENERIC,
-                });
-                setLoading(false);
-                return;
-            }
-
+        if (result.kind === 'results') {
             navigation.navigate('Results', {
-                restaurants: optimizedRestaurants,
-                participants: allParticipants,
-                midpointLocation: midpoint,
-                travelMode: travelMode,
+                restaurants: result.restaurants,
+                participants: result.participants,
+                searchCenter: result.searchCenter,
+                travelMode,
             });
-
-        } catch (err) {
-            logger.error('Search error:', err);
-            const errorMessage = err instanceof Error ? err.message : ERROR_MESSAGES.RESTAURANT_SEARCH_FAILED;
-            navigation.navigate('NoResults', { errorMessage });
-        } finally {
-            setLoading(false);
+        } else if (result.kind === 'empty') {
+            navigation.navigate('NoResults', { errorMessage: result.message });
+        } else {
+            setError(result.message);
         }
     };
 
@@ -418,10 +322,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
             <SafeAreaView style={styles.container}>
                 <LoadingOverlay
                     visible={loading}
-                    onTimeout={() => {
-                        setLoading(false);
-                        setError(ERROR_MESSAGES.NETWORK_ERROR);
-                    }}
+                    onTimeout={cancelSearch}
                 />
                 <OfflineNotice />
                 <KeyboardAvoidingView
@@ -521,10 +422,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                                             <LocationInput
                                                                 value={participant.address}
                                                                 onChangeText={(text) => {
-                                                                    updateParticipant(index, { address: text, placeId: null });
+                                                                    updateParticipant(index, { address: text, placeId: null, sessionToken: null });
                                                                 }}
-                                                                onPlaceSelected={(placeId, description) => {
-                                                                    updateParticipant(index, { placeId, address: description });
+                                                                onPlaceSelected={(placeId, description, sessionToken) => {
+                                                                    updateParticipant(index, { placeId, address: description, sessionToken });
                                                                 }}
                                                                 placeholder="Enter location..."
                                                                 userLocation={userLocation}

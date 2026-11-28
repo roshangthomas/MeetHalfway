@@ -12,20 +12,22 @@ import {
     Dimensions,
 } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, PARTICIPANT_COLORS } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, PARTICIPANT_COLORS, INFO_MESSAGES } from '../constants';
 import { Restaurant, TravelMode, RootStackParamList } from '../types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { getPlaceDetails } from '../services/places';
+import { getPlaceDetails } from '../services/placeDetails';
 import {
     logger,
-    isBusinessOpen,
-    getGoogleDayIndex,
+    isAppError,
+    isCancellation,
+    getTodayHoursText,
+    getVenueWeekdayIndex,
+    splitWeekdayDescription,
     getDirectionsUrl,
     getShareUrl,
     getShareMessage,
     renderPriceLevelText,
     getSpecificType,
-    getTodayHours,
     TRAVEL_MODE_ICONS,
 } from '../utils';
 import { RatingDisplay } from '../components/RatingDisplay';
@@ -54,25 +56,34 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
     const userLocation = participants[0]?.location;
 
     useEffect(() => {
+        const controller = new AbortController();
         const fetchPlaceDetails = async () => {
             try {
                 setIsLoading(true);
-                const details = await getPlaceDetails(restaurant.id);
+                const details = await getPlaceDetails(restaurant.id, controller.signal);
                 setDetailedRestaurant({
                     ...restaurant,
                     phoneNumber: details.phoneNumber,
-                    businessHours: details.businessHours,
-                    editorialSummary: details.editorialSummary || restaurant.editorialSummary,
+                    openingHours: details.openingHours,
+                    utcOffsetMinutes: details.utcOffsetMinutes,
+                    editorialSummary: details.editorialSummary ?? restaurant.editorialSummary ?? null,
+                    // Fresher than the search result's open state.
+                    isOpenNow: details.isOpenNow ?? restaurant.isOpenNow,
                 });
             } catch (error) {
-                logger.error('Failed to fetch place details:', error);
+                if (!isCancellation(error)) {
+                    logger.error(`Failed to fetch place details: ${isAppError(error) ? error.code : 'UNKNOWN'}`);
+                }
             } finally {
-                setIsLoading(false);
+                if (!controller.signal.aborted) {
+                    setIsLoading(false);
+                }
             }
         };
 
         fetchPlaceDetails();
-    }, [restaurant.id]);
+        return () => controller.abort();
+    }, [restaurant]);
 
     const handleGetDirections = () => {
         if (!userLocation) return;
@@ -121,20 +132,21 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
     };
 
     // --- Derived data ---
-    const openStatus = isBusinessOpen(detailedRestaurant.businessHours);
+    const openStatus = detailedRestaurant.isOpenNow;
     const priceText = renderPriceLevelText(detailedRestaurant.priceLevel);
     const specificType = getSpecificType(detailedRestaurant.types);
     const travelIcon = getTravelModeIcon(travelMode);
 
-    const todayHours = getTodayHours(detailedRestaurant.businessHours);
+    const now = new Date();
+    const weekdayDescriptions = detailedRestaurant.openingHours?.weekdayDescriptions ?? [];
+    const todayHours = getTodayHoursText(detailedRestaurant.openingHours, detailedRestaurant.utcOffsetMinutes, now);
+    const todayIndex = getVenueWeekdayIndex(detailedRestaurant.utcOffsetMinutes, now);
 
     // --- Business hours ---
     const renderBusinessHours = () => {
-        if (!detailedRestaurant.businessHours || detailedRestaurant.businessHours.length === 0) {
+        if (weekdayDescriptions.length === 0) {
             return null;
         }
-
-        const googleToday = getGoogleDayIndex(new Date().getDay());
 
         return (
             <View style={styles.section}>
@@ -163,9 +175,9 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
 
                 {hoursExpanded && (
                     <View style={styles.hoursContainer}>
-                        {detailedRestaurant.businessHours.map((hourString, index) => {
-                            const [day, hours] = hourString.split(': ');
-                            const isToday = index === googleToday;
+                        {weekdayDescriptions.map((description, index) => {
+                            const { day, hours } = splitWeekdayDescription(description);
+                            const isToday = index === todayIndex;
 
                             return (
                                 <View
@@ -173,7 +185,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                                     style={[
                                         styles.hourRow,
                                         isToday && styles.todayRow,
-                                        index === detailedRestaurant.businessHours!.length - 1 && styles.lastHourRow,
+                                        index === weekdayDescriptions.length - 1 && styles.lastHourRow,
                                     ]}
                                 >
                                     <Text style={[styles.dayText, isToday && styles.todayDayText]}>
@@ -193,15 +205,14 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
 
     // --- Travel comparison cards ---
     const renderTravelComparison = () => {
-        const durations = detailedRestaurant.durations;
-        const distances = detailedRestaurant.distances;
-        if (!durations || durations.length === 0) return null;
+        const { travel } = detailedRestaurant;
+        if (travel.length === 0) return null;
 
         return (
             <>
                 <Text style={styles.sectionTitle}>Travel Comparison</Text>
                 <View style={styles.travelComparison}>
-                    {durations.map((duration, i) => (
+                    {travel.map((leg, i) => (
                         <View key={i} style={styles.travelCard}>
                             <View style={styles.travelCardHeader}>
                                 <FontAwesome
@@ -213,10 +224,10 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                                     {participants[i]?.name || (i === 0 ? 'You' : 'Them')}
                                 </Text>
                             </View>
-                            <Text style={styles.travelCardDuration}>{duration}</Text>
-                            {distances?.[i] && (
-                                <Text style={styles.travelCardDistance}>{distances[i]}</Text>
-                            )}
+                            <Text style={styles.travelCardDuration}>{leg.durationText ?? INFO_MESSAGES.UNKNOWN_VALUE}</Text>
+                            {leg.distanceText ? (
+                                <Text style={styles.travelCardDistance}>{leg.distanceText}</Text>
+                            ) : null}
                         </View>
                     ))}
                 </View>
@@ -237,7 +248,6 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                 <View>
                     <ImageCarousel
                         photoUrls={detailedRestaurant.photoUrls}
-                        photoUrl={detailedRestaurant.photoUrl}
                         height={HERO_HEIGHT}
                         width={SCREEN_WIDTH}
                         isSaved={isSaved}
@@ -264,7 +274,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                     </View>
 
                     <View style={styles.infoLine}>
-                        <RatingDisplay rating={detailedRestaurant.rating} totalRatings={detailedRestaurant.totalRatings} size={15} />
+                        <RatingDisplay rating={detailedRestaurant.rating ?? undefined} totalRatings={detailedRestaurant.totalRatings ?? undefined} size={15} />
                         {priceText ? (
                             <Text style={styles.infoSeparator}> · <Text style={styles.infoText}>{priceText}</Text></Text>
                         ) : null}
@@ -273,17 +283,17 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                         ) : null}
                     </View>
 
-                    {detailedRestaurant.editorialSummary && (
+                    {detailedRestaurant.editorialSummary ? (
                         <Text style={styles.editorialSummary}>
                             {detailedRestaurant.editorialSummary}
                         </Text>
-                    )}
+                    ) : null}
 
                     <View style={styles.divider} />
 
                     {renderTravelComparison()}
 
-                    {detailedRestaurant.address && (
+                    {detailedRestaurant.address ? (
                         <>
                             <TouchableOpacity
                                 style={styles.addressRow}
@@ -298,7 +308,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                             </TouchableOpacity>
                             <View style={styles.divider} />
                         </>
-                    )}
+                    ) : null}
 
                     {isLoading ? (
                         <View style={styles.loadingContainer}>
@@ -309,9 +319,9 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                         <>
                             {renderBusinessHours()}
 
-                            {detailedRestaurant.phoneNumber && (
+                            {detailedRestaurant.phoneNumber ? (
                                 <>
-                                    {detailedRestaurant.businessHours && detailedRestaurant.businessHours.length > 0 && (
+                                    {weekdayDescriptions.length > 0 && (
                                         <View style={styles.divider} />
                                     )}
                                     <TouchableOpacity
@@ -326,7 +336,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                                         <FontAwesome name="chevron-right" size={14} color={COLORS.GRAY} />
                                     </TouchableOpacity>
                                 </>
-                            )}
+                            ) : null}
                         </>
                     )}
                 </View>

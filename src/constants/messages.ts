@@ -27,6 +27,9 @@ export const INFO_MESSAGES = {
     GETTING_LOCATION: 'Getting your location...',
     LOADING_DETAILS: 'Loading details...',
     HOURS_NOT_AVAILABLE: 'Hours not available',
+    /** Shown in place of a travel time or distance the APIs could not provide. */
+    UNKNOWN_VALUE: '—',
+    TRAVEL_TIME_UNKNOWN: 'travel time unknown',
 } as const;
 
 export const FAIRNESS_LABELS = {

@@ -173,9 +173,6 @@ export const ENDPOINTS = {
     geocode: '/geocode/json',
     directions: '/directions/json',
     distanceMatrix: '/distancematrix/json',
-    placesNearby: '/place/nearbysearch/json',
-    placesAutocomplete: '/place/autocomplete/json',
-    placeDetails: '/place/details/json',
 } as const;
 
 export const PLACES_PATHS = {
