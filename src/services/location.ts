@@ -11,11 +11,8 @@ import {
 } from '../types/api';
 import { logger, isKnownErrorMessage, buildPhotoUrl } from '../utils';
 import { googleMapsClient, ENDPOINTS, CACHE_TTL } from '../api/client';
-import {
-    getBatchTravelInfo,
-    VenueLocation,
-    BatchTravelResult,
-} from './distanceMatrix';
+import { getBatchTravelInfo, VenueLocation } from './distanceMatrix';
+import { scoreVenue } from './scoring';
 
 export type LocationPermissionStatus = 'granted' | 'denied' | 'limited' | 'pending';
 
@@ -361,51 +358,21 @@ export const findOptimalMeetingPlaces = async (
             travelMode
         );
 
-        const travelMap = new Map<string, BatchTravelResult>();
-        travelResults.forEach((result) => {
-            travelMap.set(result.venueId, result);
-        });
-
-        const venuesWithTravelInfo = allVenues.map((venue) => {
-            const travel = travelMap.get(venue.id);
-
-            if (!travel) {
-                return {
-                    ...venue,
-                    travelTimes: locations.map(() => 9999),
-                    distances: locations.map(() => 'Unknown'),
-                    durations: locations.map(() => 'Unknown'),
-                    maxTimeDifference: 9999,
-                    totalTravelTime: 9999,
-                    fairnessScore: 0,
-                    score: 0,
-                    distance: 'Unknown',
-                    duration: 'Unknown',
-                };
-            }
-
-            const maxTime = Math.max(...travel.travelTimes);
-            const minTime = Math.min(...travel.travelTimes);
-            const maxTimeDifference = maxTime - minTime;
-            const totalTravelTime = travel.travelTimes.reduce((a, b) => a + b, 0);
-
-            const fairnessScore = 100 - Math.min(maxTimeDifference, 100);
-            const ratingScore = (venue.rating || 3) * 20;
-            const totalTimeScore = 100 - Math.min(totalTravelTime / locations.length, 100);
-
-            const score = (fairnessScore * 0.5) + (ratingScore * 0.3) + (totalTimeScore * 0.2);
+        const venuesWithTravelInfo = allVenues.map((venue, index) => {
+            const travel = travelResults[index] ?? [];
+            const { maxTimeDifference, averageTravelTime, score } = scoreVenue(travel, venue.rating ?? null);
+            const durations = travel.map((leg) => leg.durationText ?? 'Unknown');
+            const distances = travel.map((leg) => leg.distanceText ?? 'Unknown');
 
             return {
                 ...venue,
-                travelTimes: travel.travelTimes,
-                distances: travel.distances,
-                durations: travel.durations,
-                maxTimeDifference,
-                totalTravelTime,
-                fairnessScore,
+                durations,
+                distances,
+                maxTimeDifference: maxTimeDifference ?? undefined,
+                totalTravelTime: averageTravelTime === null ? undefined : averageTravelTime * travel.length,
                 score,
-                distance: travel.distances[0],
-                duration: travel.durations[0],
+                distance: distances[0],
+                duration: durations[0],
             };
         });
 
@@ -464,43 +431,13 @@ export const findPracticalMidpoint = async (
             travelMode
         );
 
-        const scoredVenues = limitedVenues.map((venue, index) => {
-            const travel = travelResults[index];
-            const venueLocation: LocationType = {
+        const scoredVenues = limitedVenues.map((venue, index) => ({
+            location: {
                 latitude: venue.geometry.location.lat,
                 longitude: venue.geometry.location.lng,
-            };
-
-            const maxTime = Math.max(...travel.travelTimes);
-            const minTime = Math.min(...travel.travelTimes);
-            const timeDifference = maxTime - minTime;
-            const totalTravelTime = travel.travelTimes.reduce((a, b) => a + b, 0);
-
-            const rating = venue.rating || 3;
-            const userRatingsTotal = venue.user_ratings_total || 0;
-
-            const isOnMajorRoad = venue.types?.some((type: string) =>
-                ['route', 'street_address', 'point_of_interest'].includes(type)
-            ) || false;
-
-            const fairnessScore = 100 - Math.min(timeDifference, 100);
-            const travelTimeScore = 100 - Math.min(totalTravelTime / locations.length, 100);
-            const qualityScore = Math.min((rating * 20) * (Math.min(userRatingsTotal, 100) / 100), 100);
-            const accessibilityScore = isOnMajorRoad ? 100 : 50;
-
-            const totalScore = (
-                (fairnessScore * 0.35) +
-                (travelTimeScore * 0.30) +
-                (qualityScore * 0.25) +
-                (accessibilityScore * 0.10)
-            );
-
-            return {
-                location: venueLocation,
-                name: venue.name,
-                score: totalScore,
-            };
-        });
+            },
+            score: scoreVenue(travelResults[index] ?? [], venue.rating ?? null).score,
+        }));
 
         scoredVenues.sort((a, b) => b.score - a.score);
 

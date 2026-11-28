@@ -1,14 +1,15 @@
-import { googleMapsClient, ENDPOINTS, CACHE_TTL } from '../api/client';
-import { Location, TravelMode } from '../types';
-import { isDistanceMatrixResponse } from '../types/api';
+import { CACHE_TTL, ENDPOINTS, googleMapsClient } from '../api/client';
+import { createAppError, isFatalApiError } from '../api/apiErrors';
+import { Location, ParticipantTravel, TravelMode } from '../types';
+import { DistanceMatrixElement, isDistanceMatrixResponse } from '../types/api';
+import { isAppError } from '../utils/errors';
 import { logger } from '../utils/logger';
 
-export interface BatchTravelResult {
-    venueId: string;
-    travelTimes: number[];
-    distances: string[];
-    durations: string[];
-}
+/** Legacy Distance Matrix limits: ≤ 25 origins, ≤ 25 destinations, ≤ 100 elements per request. */
+const MAX_ORIGINS = 25;
+const MAX_DESTINATIONS = 25;
+const MAX_ELEMENTS = 100;
+const SECONDS_PER_MINUTE = 60;
 
 export interface VenueLocation {
     id: string;
@@ -16,117 +17,99 @@ export interface VenueLocation {
     longitude: number;
 }
 
-const secondsToMinutes = (seconds: number): number => Math.round(seconds / 60);
+export interface TravelBatchOptions {
+    signal?: AbortSignal;
+    /** Called after each request settles with the number of venues done so far. */
+    onProgress?: (completedVenues: number, totalVenues: number) => void;
+}
 
-const formatLocation = (location: Location): string =>
-    `${location.latitude},${location.longitude}`;
+const UNKNOWN_TRAVEL: ParticipantTravel = {
+    minutes: null,
+    durationText: null,
+    distanceMeters: null,
+    distanceText: null,
+};
 
-export const getBatchTravelInfo = async (
+/** Destinations per request that keep origins × destinations within the element limit. */
+export const destinationsPerRequest = (originCount: number): number =>
+    Math.max(1, Math.min(MAX_DESTINATIONS, Math.floor(MAX_ELEMENTS / Math.max(1, originCount))));
+
+const formatLocation = (location: Location): string => `${location.latitude},${location.longitude}`;
+
+const toParticipantTravel = (element: DistanceMatrixElement | undefined): ParticipantTravel => {
+    if (!element || element.status !== 'OK' || !element.duration) {
+        return UNKNOWN_TRAVEL;
+    }
+    return {
+        minutes: Math.round(element.duration.value / SECONDS_PER_MINUTE),
+        durationText: element.duration.text,
+        distanceMeters: element.distance?.value ?? null,
+        distanceText: element.distance?.text ?? null,
+    };
+};
+
+async function requestBatch(
     origins: Location[],
     venues: VenueLocation[],
-    mode: TravelMode
-): Promise<BatchTravelResult[]> => {
+    mode: TravelMode,
+    signal?: AbortSignal
+): Promise<ParticipantTravel[][]> {
+    const response = await googleMapsClient.get(
+        ENDPOINTS.distanceMatrix,
+        {
+            origins: origins.map(formatLocation).join('|'),
+            destinations: venues.map(formatLocation).join('|'),
+            mode,
+        },
+        isDistanceMatrixResponse,
+        { cacheTTL: CACHE_TTL.DISTANCE_MATRIX, signal }
+    );
+
+    return venues.map((_, venueIndex) =>
+        origins.map((__, originIndex) => toParticipantTravel(response.rows[originIndex]?.elements[venueIndex]))
+    );
+}
+
+const chunk = <T>(items: T[], size: number): T[][] =>
+    Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
+/**
+ * Travel from every origin to every venue, as `result[venueIndex][originIndex]`.
+ * A failed element or a failed request yields null travel for the affected venues; a rejected
+ * key, exhausted quota or cancellation is rethrown because no other request can succeed.
+ */
+export async function getBatchTravelInfo(
+    origins: Location[],
+    venues: VenueLocation[],
+    mode: TravelMode,
+    options: TravelBatchOptions = {}
+): Promise<ParticipantTravel[][]> {
+    const { signal, onProgress } = options;
     if (venues.length === 0) {
         return [];
     }
-
-    const BATCH_SIZE = 25;
-    const results: BatchTravelResult[] = [];
-
-    for (let i = 0; i < venues.length; i += BATCH_SIZE) {
-        const batch = venues.slice(i, i + BATCH_SIZE);
-
-        try {
-            const batchResults = await processBatch(origins, batch, mode);
-            results.push(...batchResults);
-        } catch (error) {
-            logger.error(`Error processing batch ${i / BATCH_SIZE + 1}:`, error);
-            batch.forEach((venue) => {
-                results.push({
-                    venueId: venue.id,
-                    travelTimes: origins.map(() => 9999),
-                    distances: origins.map(() => 'Unknown'),
-                    durations: origins.map(() => 'Unknown'),
-                });
-            });
-        }
+    if (origins.length === 0 || origins.length > MAX_ORIGINS) {
+        throw createAppError('INVALID_REQUEST');
     }
 
-    return results;
-};
-
-const processBatch = async (
-    origins: Location[],
-    venues: VenueLocation[],
-    mode: TravelMode
-): Promise<BatchTravelResult[]> => {
-    const originsStr = origins.map(formatLocation).join('|');
-    const destinations = venues.map((v) => `${v.latitude},${v.longitude}`).join('|');
-
-    logger.info(`Distance Matrix: Processing ${venues.length} venues for ${origins.length} origins`);
-
-    const response = await googleMapsClient.get(
-        ENDPOINTS.distanceMatrix,
-        { origins: originsStr, destinations, mode },
-        isDistanceMatrixResponse,
-        { cacheTTL: CACHE_TTL.DISTANCE_MATRIX }
+    let completed = 0;
+    const batches = chunk(venues, destinationsPerRequest(origins.length));
+    const results = await Promise.all(
+        batches.map(async (batch) => {
+            let travel: ParticipantTravel[][];
+            try {
+                travel = await requestBatch(origins, batch, mode, signal);
+            } catch (error) {
+                if (isFatalApiError(error)) {
+                    throw error;
+                }
+                logger.warn(`Distance Matrix batch failed: ${isAppError(error) ? error.code : 'UNKNOWN'}`);
+                travel = batch.map(() => origins.map(() => UNKNOWN_TRAVEL));
+            }
+            completed += batch.length;
+            onProgress?.(completed, venues.length);
+            return travel;
+        })
     );
-
-    if (response.status !== 'OK') {
-        throw new Error(`Distance Matrix API returned status: ${response.status}`);
-    }
-
-    return venues.map((venue, venueIndex) => {
-        const travelTimes: number[] = [];
-        const distances: string[] = [];
-        const durations: string[] = [];
-
-        for (let originIndex = 0; originIndex < origins.length; originIndex++) {
-            const element = response.rows[originIndex]?.elements[venueIndex];
-            const isValid = element?.status === 'OK';
-
-            travelTimes.push(isValid ? secondsToMinutes(element.duration?.value || 0) : 9999);
-            distances.push(isValid ? element.distance?.text || 'Unknown' : 'Unknown');
-            durations.push(isValid ? element.duration?.text || 'Unknown' : 'Unknown');
-        }
-
-        return { venueId: venue.id, travelTimes, distances, durations };
-    });
-};
-
-export const getSingleTravelInfo = async (
-    origin: Location,
-    destination: Location,
-    mode: TravelMode
-): Promise<{ distance: string; duration: string; durationMinutes: number }> => {
-    try {
-        const response = await googleMapsClient.get(
-            ENDPOINTS.distanceMatrix,
-            {
-                origins: formatLocation(origin),
-                destinations: formatLocation(destination),
-                mode,
-            },
-            isDistanceMatrixResponse,
-            { cacheTTL: CACHE_TTL.DISTANCE_MATRIX }
-        );
-
-        if (
-            response.status !== 'OK' ||
-            !response.rows[0]?.elements[0] ||
-            response.rows[0].elements[0].status !== 'OK'
-        ) {
-            return { distance: 'Unknown', duration: 'Unknown', durationMinutes: 9999 };
-        }
-
-        const element = response.rows[0].elements[0];
-        return {
-            distance: element.distance?.text || 'Unknown',
-            duration: element.duration?.text || 'Unknown',
-            durationMinutes: secondsToMinutes(element.duration?.value || 0),
-        };
-    } catch (error) {
-        logger.error('Error getting single travel info:', error);
-        return { distance: 'Unknown', duration: 'Unknown', durationMinutes: 9999 };
-    }
-};
+    return results.flat();
+}
