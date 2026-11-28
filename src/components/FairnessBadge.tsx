@@ -14,7 +14,7 @@ const BADGE_COLORS: Record<KnownFairnessLevel, string> = {
 
 interface FairnessBadgeProps {
     /** Minutes between the longest and shortest trip; null when any trip is unknown. */
-    maxTimeDifference: number | null | undefined;
+    maxTimeDifference: number | null;
     style?: StyleProp<ViewStyle>;
 }
 

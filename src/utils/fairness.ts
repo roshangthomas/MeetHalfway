@@ -1,14 +1,10 @@
 import { FAIRNESS_THRESHOLDS } from '../constants/map';
-import { FairnessLevel } from '../types';
+import { FairnessLevel, Restaurant } from '../types';
 
-/** Accepts any venue-like object; `maxTimeDifference` is null/absent when travel data is incomplete. */
-export interface FairnessInput {
-    maxTimeDifference?: number | null;
-}
-
-export function getFairnessLevel(venue: FairnessInput): FairnessLevel {
+/** `maxTimeDifference` is null when any participant's travel time is unknown. */
+export function getFairnessLevel(venue: Pick<Restaurant, 'maxTimeDifference'>): FairnessLevel {
     const difference = venue.maxTimeDifference;
-    if (difference === null || difference === undefined) {
+    if (difference === null) {
         return 'unknown';
     }
     if (difference <= FAIRNESS_THRESHOLDS.VERY_FAIR) {
