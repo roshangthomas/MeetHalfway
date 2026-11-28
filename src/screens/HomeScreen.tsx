@@ -50,7 +50,6 @@ interface ParticipantEntry {
 const STORAGE_KEYS = {
     TRAVEL_MODE: '@meethalfway/travelMode',
     CATEGORIES: '@meethalfway/categories',
-    LAST_LOCATION: '@meethalfway/lastLocation',
 } as const;
 
 if (Platform.OS === 'android') {
