@@ -4,6 +4,11 @@ export { parseDurationToMinutes, formatMinutesToDuration } from './duration';
 export { logger } from './logger';
 export {
     isAxiosError,
+    AppError,
+    isAppError,
+    toUserMessage,
+    isCancellation,
+    type AppErrorCode,
     getErrorMessage,
     isKnownErrorMessage,
     createApiError,
