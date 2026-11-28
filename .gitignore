@@ -65,17 +65,11 @@ tmp/
 # Expo OTA updates
 .expo-shared/
 
-# Android/IntelliJ
-android/.gradle
-android/captures/
-android/local.properties
-android/app/release/
-
-# iOS
-ios/Pods/
-ios/build/
-ios/*.xcworkspace
-ios/*.xcodeproj/xcuserdata
+# Generated native folders (Continuous Native Generation: `npx expo prebuild` /
+# EAS Build create these from app.json; never commit them)
+/android
+/ios
+.kotlin/
 
 playstore.json
 

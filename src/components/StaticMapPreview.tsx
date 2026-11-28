@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { GOOGLE_MAPS_API_KEY } from '@env';
+import { GOOGLE_MAPS_API_KEY } from '../config/env';
 import { Location } from '../types';
 import { COLORS } from '../constants';
 import { BORDER_RADIUS } from '../constants/spacing';

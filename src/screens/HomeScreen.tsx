@@ -3,7 +3,6 @@ import {
     View,
     Text,
     TouchableOpacity,
-    SafeAreaView,
     ScrollView,
     Platform,
     KeyboardAvoidingView,
@@ -11,6 +10,8 @@ import {
     LayoutAnimation,
     UIManager,
 } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { TravelModePicker } from '../components/TravelModePicker';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -27,7 +28,7 @@ import {
 import { searchRestaurants, getTravelInfo } from '../services/places';
 import { Location, Restaurant, TravelMode, PlaceCategory, Participant, RootStackParamList } from '../types';
 import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, MAX_RESULTS, MAX_PARTICIPANTS, PARTICIPANT_COLORS } from '../constants';
+import { ERROR_MESSAGES, MAX_RESULTS, MAX_PARTICIPANTS, PARTICIPANT_COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { LoadingOverlay } from '../components/LoadingOverlay';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -75,7 +76,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         promptForPreciseLocation,
     } = useLocationPermission();
 
-    const scrollViewRef = useRef<ScrollView>(null);
+    const scrollViewRef = useRef<ScrollViewInstance>(null);
     const preferencesLoaded = useRef(false);
 
     // Load saved preferences on mount
@@ -415,7 +416,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
 
     return (
         <ErrorBoundary>
-            <SafeAreaView style={styles.container}>
+            <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
                 <LoadingOverlay
                     visible={loading}
                     onTimeout={() => {
