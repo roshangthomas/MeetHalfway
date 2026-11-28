@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, SafeAreaView, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { RestaurantList } from '../components/RestaurantList';
 import { SortOption, RootStackParamList } from '../types';
 import { styles } from '../styles/Results.styles';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { COLORS } from '../constants';
+import { COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { Ionicons, FontAwesome, AntDesign } from '@expo/vector-icons';
 import { hapticSelection, logger } from '../utils';
 import { FilterModal, FilterOptions } from '../components/FilterModal';
@@ -108,7 +109,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation 
 
     return (
         <ErrorBoundary>
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
             <View style={styles.content}>
                 <View style={styles.filterSortBar}>
                     <ScrollView

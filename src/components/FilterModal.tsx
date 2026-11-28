@@ -6,14 +6,14 @@ import {
     StyleSheet,
     TouchableOpacity,
     ScrollView,
-    SafeAreaView,
     Platform,
     TextInput,
     TouchableWithoutFeedback
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontAwesome } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SHEET_SAFE_AREA_EDGES } from '../constants';
 import { hapticLight } from '../utils';
 
 export interface FilterOptions {
@@ -100,9 +100,9 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             onRequestClose={onClose}
         >
             <TouchableWithoutFeedback onPress={onClose}>
-                <SafeAreaView style={styles.modalContainer}>
+                <View style={styles.modalContainer}>
                     <TouchableWithoutFeedback onPress={(e) => e.stopPropagation()}>
-                        <View style={styles.modalContent}>
+                        <SafeAreaView edges={SHEET_SAFE_AREA_EDGES} style={styles.modalContent}>
                             <View style={styles.modalHeader}>
                                 <Text style={styles.modalTitle}>Filter Restaurants</Text>
                                 <TouchableOpacity onPress={onClose} style={styles.closeButton}>
@@ -269,9 +269,9 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                                     <Text style={styles.applyButtonText}>Apply Filters</Text>
                                 </TouchableOpacity>
                             </View>
-                        </View>
+                        </SafeAreaView>
                     </TouchableWithoutFeedback>
-                </SafeAreaView>
+                </View>
             </TouchableWithoutFeedback>
         </Modal>
     );

@@ -3,11 +3,11 @@ import {
     View,
     Text,
     TouchableOpacity,
-    SafeAreaView,
     ScrollView,
     Platform,
     KeyboardAvoidingView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { LoadingOverlay } from '../components/LoadingOverlay';
@@ -16,7 +16,7 @@ import {
 } from '../services/location';
 import { Location, RootStackParamList } from '../types';
 import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, COLORS } from '../constants';
+import { ERROR_MESSAGES, COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ExpoLocation from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -134,7 +134,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     return (
         <ErrorBoundary>
-            <SafeAreaView style={styles.container}>
+            <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
                 <LoadingOverlay visible={loading} />
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

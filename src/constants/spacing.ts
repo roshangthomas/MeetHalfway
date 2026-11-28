@@ -24,3 +24,13 @@ export const BORDER_RADIUS = {
     XXL: 24,
     ROUND: 999,
 } as const;
+
+/**
+ * Safe-area edges for screens under the native-stack header. The header already
+ * covers the top inset; Android draws edge-to-edge, so screens pad the sides and
+ * keep content and bottom bars above the system navigation bar.
+ */
+export const SCREEN_SAFE_AREA_EDGES = ['left', 'right', 'bottom'] as const;
+
+/** Bottom sheets keep their own bottom padding, or use the inset when it is larger. */
+export const SHEET_SAFE_AREA_EDGES = { bottom: 'maximum' } as const;

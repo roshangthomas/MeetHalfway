@@ -6,13 +6,13 @@ import {
     ScrollView,
     TouchableOpacity,
     Linking,
-    SafeAreaView,
     Share,
     ActivityIndicator,
     Dimensions,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontAwesome } from '@expo/vector-icons';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, PARTICIPANT_COLORS } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, PARTICIPANT_COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { Restaurant, TravelMode, RootStackParamList } from '../types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getPlaceDetails } from '../services/places';
@@ -253,7 +253,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
 
     return (
         <ErrorBoundary>
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
             <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
                 <View>
                     <ImageCarousel
