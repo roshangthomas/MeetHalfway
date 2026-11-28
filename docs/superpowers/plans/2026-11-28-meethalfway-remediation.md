@@ -4,7 +4,9 @@
 
 **Goal:** Fix every defect found in the 2026-11-28 project review, upgrade to Expo SDK 58 (Play target API 36), migrate Places calls to Places API (New), and leave the repo with tests, lint and CI.
 
-**Architecture:** Five workstreams in four phases. Phase 0 (tooling + cleanup) and Phase 1 (SDK upgrade) are sequential foundations. Phase 2 runs the data layer (A) and UI behaviour (B) in parallel worktrees with file-region ownership. Phase 3 runs screen refactors (C1) and component a11y/refactors (C2) in parallel. Each workstream lands as one PR merged by the integrator after `npm run verify` passes.
+**Architecture:** Phase 0 (tooling + cleanup) and Phase 1 (SDK upgrade) are foundations. Phase 2 runs the data layer (A) and UI behaviour (B) in parallel worktrees with file-region ownership; then the UI redesign (2R) of Home, Loading and Results builds on both. Phase 3 does refactors and accessibility on everything the redesign did not replace. Each workstream lands as one PR merged by the integrator after `npm run verify` passes.
+
+**Redesign (added 2026-11-28):** The user supplied a design handoff (README + screenshots; not committed because the repo is public) for a map-first Home (2a), a progress-showing Loading state (2b) and a map + bottom-sheet Results screen (2c). Work that only touches UI the redesign replaces (`StaticMapPreview`, `SortModal`, `CategoryPicker`, `TravelModePicker`, `RestaurantList` card layout, Home layout, Home's use of `LoadingOverlay`) is removed from Workstreams B and C.
 
 **Tech Stack:** Expo SDK 58 (React Native, new architecture), TypeScript strict, React Navigation native-stack, axios, AsyncStorage, @tanstack/react-query, jest-expo + @testing-library/react-native, ESLint (eslint-config-expo). Google: Places API (New), legacy Geocoding / Directions / Distance Matrix / Static Maps (kept).
 
@@ -14,7 +16,7 @@
 
 - Follow `CLAUDE.md` at repo root (logger not console, messages from `src/constants/messages.ts`, design tokens, no `any`, no `@ts-ignore`/`@ts-expect-error`, prefer type guards over `as`, `React.memo` components, `as const` constants). Do NOT edit `CLAUDE.md`, `AGENTS.md`, `.codex/`, `.claude/`.
 - Files you create must be under 300 lines. Do not grow a file that is already over 300 lines except where your task splits it.
-- Dependencies: no new runtime dependencies. Approved dev dependencies only: `jest-expo`, `jest`, `@testing-library/react-native`, `@types/jest`, `eslint`, `eslint-config-expo`. Version changes via `npx expo install` are allowed in Phase 1. Removing unused dependencies is allowed. Anything else: stop and report.
+- Dependencies: no new runtime dependencies, except in Workstream 2R (redesign), which may add exactly `react-native-maps`, `@gorhom/bottom-sheet`, `react-native-reanimated` (plus `react-native-worklets` if that Reanimated version requires it) and `react-native-gesture-handler`, all via `npx expo install`. Approved dev dependencies only: `jest-expo`, `jest`, `@testing-library/react-native`, `@types/jest`, `eslint`, `eslint-config-expo`. Version changes via `npx expo install` are allowed in Phase 1. Removing unused dependencies is allowed. Anything else: stop and report.
 - Participants: `MAX_PARTICIPANTS = 4` total (the user + up to 3 others).
 - Commits: Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `docs:`). One commit per task at minimum. **Never** add `Co-Authored-By`, "Generated with", or any AI/agent attribution to commits, code, or docs. Branch names must not contain "codex".
 - Gate: `npm run verify` (typecheck + lint + jest) must pass at every commit you push and before you report done.
@@ -80,8 +82,17 @@ export type MeetingSearchResult =
   | { kind: 'results'; restaurants: Restaurant[]; participants: Participant[]; searchCenter: Location }
   | { kind: 'empty'; message: string }
   | { kind: 'error'; message: string };
-export function searchMeetingPlaces(input: MeetingSearchInput, signal?: AbortSignal): Promise<MeetingSearchResult>;
+export type SearchProgress =
+  | { step: 'resolved'; participants: Participant[] }
+  | { step: 'route'; totalDurationMinutes: number | null; routeSegments: Location[][] } // one per participant, ending at the midpoint
+  | { step: 'midpoint'; searchCenter: Location; areaName: string | null }
+  | { step: 'travelTimes'; completed: number; total: number };                          // 0/total first, then per batch
+export function searchMeetingPlaces(
+  input: MeetingSearchInput,
+  options?: { signal?: AbortSignal; onProgress?: (p: SearchProgress) => void },
+): Promise<MeetingSearchResult>;
 ```
+Also from Workstream A: `src/utils/polyline.ts` `decodePolyline(encoded: string): Location[]`; `reverseGeocodeAreaName(location: Location, signal?: AbortSignal): Promise<string | null>`.
 
 `src/utils/fairness.ts` (Workstream A): `getFairnessLevel(r: Pick<Restaurant,'maxTimeDifference'>): FairnessLevel` (≤5 very-fair, ≤15 fair, >15 uneven, null unknown; thresholds as `FAIRNESS_THRESHOLDS` in constants). `src/components/FairnessBadge.tsx` (Workstream A) renders it and renders nothing for `'unknown'`.
 
@@ -206,9 +217,11 @@ export function searchMeetingPlaces(input: MeetingSearchInput, signal?: AbortSig
 
 ## Phase 2B — UI behaviour (agent `ui`, branch `fix/ui-behavior`)
 
-**Owns:** `src/providers/**` (new SavedPlacesProvider), `src/hooks/useSavedPlaces.ts`, `src/hooks/useLocationPermission.ts`, `src/components/FilterModal.tsx`, `LocationInput.tsx` (except the `onPlaceSelected` signature), `LoadingOverlay.tsx`, `ErrorBoundary.tsx`, `OfflineNotice.tsx`, `ImageCarousel.tsx`, `StaticMapPreview.tsx`, `NoResultsScreen.tsx`, `App.tsx`, `src/constants/map.ts` `MAX_PARTICIPANTS` only, `src/constants/messages.ts` (additions); in screens: HomeScreen location bootstrap/participants/OfflineNotice/keyboard/error display (NOT `handleSearch`), ChangeLocation/LocationPermission flow (NOT their `resolveLocation` calls), RestaurantDetail action handlers (map link, call, share, directions).
+**Owns:** `src/providers/**` (new SavedPlacesProvider), `src/hooks/useSavedPlaces.ts`, `src/hooks/useLocationPermission.ts`, new `src/hooks/useUserLocation.ts` and `src/hooks/useParticipants.ts`, `src/components/FilterModal.tsx`, `LocationInput.tsx` (except the `onPlaceSelected` signature), `LoadingOverlay.tsx`, `ErrorBoundary.tsx`, `OfflineNotice.tsx`, `ImageCarousel.tsx`, `NoResultsScreen.tsx`, `App.tsx`, `src/constants/map.ts` `MAX_PARTICIPANTS` only, `src/constants/messages.ts` (additions); in screens: HomeScreen location bootstrap/participants/OfflineNotice/error display (NOT `handleSearch`), ChangeLocation/LocationPermission flow (NOT their `resolveLocation` calls), RestaurantDetail action handlers (map link, call, share, directions).
 
-**Defects to fix:** saved places split state (two hook instances overwrite each other); FilterModal keeps unapplied edits; LocationInput stale dropdown after selection (in-flight request) and re-fetch/re-open on `userLocation` change or row reuse; participant rows keyed by index; MAX_PARTICIPANTS 5→4; Home dead end when no location (no retry/manual entry, false "Using last known location" message); late background GPS fix overwrites a user-chosen location (also `handlePreciseLocationPrompt` updates location without address); location services off routed to app settings instead of device location settings; denied users must retype address every launch; double `navigation.reset` in denied path; unguarded `hasServicesEnabledAsync`; useLocationPermission AppState listener not cleaned up on unmount; ChangeLocation applies a location after the user backed out; ChangeLocation ignores `previousAddress`; OfflineNotice rendered twice; ErrorBoundary loops on "Try Again" and shows raw `error.message`; NoResults always says "No Results Found" with no retry; LoadingOverlay Lottie loops while invisible (and may be focusable by TalkBack); keyboardVerticalOffset hardcoded 64/80; RestaurantDetail address opens Apple Maps on Android, `tel:` has no catch, share duplicates the URL on iOS, Directions silently no-ops without user location; ImageCarousel loads all photos per card on mount; StaticMapPreview unrounded coordinates and `size` double-scaled past 640.
+**Home is about to be redesigned (2R).** Put Home logic in hooks (`useUserLocation`, `useParticipants`) that the new Home will reuse; keep changes to Home's current JSX to the minimum needed to wire the hooks and keep the app working. Do not touch `StaticMapPreview`, `SortModal`, `CategoryPicker`, `TravelModePicker` or `RestaurantList` (all replaced by 2R).
+
+**Defects to fix:** saved places split state (two hook instances overwrite each other); FilterModal keeps unapplied edits; LocationInput stale dropdown after selection (in-flight request) and re-fetch/re-open on `userLocation` change or row reuse; participant rows keyed by index; MAX_PARTICIPANTS 5→4; Home dead end when no location (no retry/manual entry, false "Using last known location" message); late background GPS fix overwrites a user-chosen location (also `handlePreciseLocationPrompt` updates location without address); location services off routed to app settings instead of device location settings; denied users must retype address every launch; double `navigation.reset` in denied path; unguarded `hasServicesEnabledAsync`; useLocationPermission AppState listener not cleaned up on unmount; ChangeLocation applies a location after the user backed out; ChangeLocation ignores `previousAddress`; OfflineNotice rendered twice; ErrorBoundary loops on "Try Again" and shows raw `error.message`; NoResults always says "No Results Found" with no retry; LoadingOverlay Lottie loops while invisible (and may be focusable by TalkBack) — still used by ChangeLocation and LocationPermission; keyboardVerticalOffset hardcoded 80 in LocationPermission and 64 in ChangeLocation; RestaurantDetail address opens Apple Maps on Android, `tel:` has no catch, share duplicates the URL on iOS, Directions silently no-ops without user location; ImageCarousel loads all photos per card on mount.
 
 ### Task B1: Saved places provider
 - [ ] Tests (RTL): two consumers under one provider — toggling in one updates the other; toggling before storage load completes merges with stored IDs rather than overwriting; persisted value written outside the state updater.
@@ -219,7 +232,7 @@ export function searchMeetingPlaces(input: MeetingSearchInput, signal?: AbortSig
 - [ ] Re-sync draft state from `initialFilters` whenever `visible` becomes true. Commit.
 
 ### Task B3: Participants and LocationInput
-- [ ] `MAX_PARTICIPANTS = 4`; participant entries get a stable `id` (counter or generated) used as the React key.
+- [ ] `MAX_PARTICIPANTS = 4`; new `useParticipants()` hook owns the "others" list: `{ participants: ParticipantEntry[]; add(): void; remove(id: string): void; update(id: string, patch: Partial<ParticipantEntry>): void; canAdd: boolean; isComplete: boolean }`, where `ParticipantEntry = { id: string; address: string; placeId: string | null; sessionToken: string | null }`. Each entry has a stable `id` used as the React key. Tests: add up to 3 others then `canAdd` false; removing a middle entry keeps the others' ids and values; `isComplete` false while any address is blank.
 - [ ] LocationInput: request-id ref bumped on selection/clear and checked after each await; no render reads a ref; predictions are fetched only for user-typed text (not when `userLocation` changes or a selected value arrives via props). Tests: response resolving after selection does not show predictions; changing `userLocation` does not refetch; prop value change does not open the dropdown.
 - [ ] Commit.
 
@@ -233,38 +246,81 @@ export function searchMeetingPlaces(input: MeetingSearchInput, signal?: AbortSig
 - [ ] Remove HomeScreen's `OfflineNotice` (keep the app-level one); give it `accessibilityRole="alert"` / live region.
 - [ ] ErrorBoundary: generic `ERROR_MESSAGES` text, logs the error, "Go to Home" resets navigation to Home via a navigation container ref; "Try Again" retained.
 - [ ] NoResults: title/body from the error message when present, "Try again" (go back to Home preserving inputs) plus existing action.
-- [ ] LoadingOverlay: mount `LottieView` only while visible; hidden overlay not accessible (`accessibilityElementsHidden`/`importantForAccessibility="no-hide-descendants"`).
-- [ ] Keyboard offsets via `useHeaderHeight()`.
+- [ ] LoadingOverlay (still used by ChangeLocation and LocationPermission): mount `LottieView` only while visible; hidden overlay not accessible (`accessibilityElementsHidden`/`importantForAccessibility="no-hide-descendants"`).
+- [ ] Keyboard offsets in ChangeLocation and LocationPermission via `useHeaderHeight()`.
 - [ ] RestaurantDetail: address opens `getShareUrl`/platform maps URL; `tel:` has `.catch` + Alert with a messages constant; share passes the URL once (message or url per platform); Directions without user location shows an Alert.
 - [ ] Commit per item group.
 
-### Task B6: Image and static map cost
-- [ ] ImageCarousel: `initialNumToRender={1}`, `windowSize={2}` (photos load as the user pages).
-- [ ] StaticMapPreview: round coordinates to 4 decimals; `size` ≤ 640×640 in points with `scale=2`. Test the URL builder (extract to a pure function). Commit, merge `origin/main`, verify, push.
+### Task B6: Image cost
+- [ ] ImageCarousel: `initialNumToRender={1}`, `windowSize={2}` (photos load as the user pages). Commit, merge `origin/main`, verify, push.
 
 ---
 
-## Phase 3 — Refactors & accessibility (after A and B merge)
+## Phase 2R — UI redesign (agent `redesign`, branch `feat/redesign`, after A and B merge)
 
-### Workstream C1 — Screens (agent `screens`, branch `refactor/screens`)
-**Owns:** `src/screens/**`, `src/styles/**`, new screen sub-components under `src/components/home/`, `src/components/detail/`, `src/components/location/`, new hooks.
-- [ ] Split every screen file to < 300 lines: HomeScreen (`useSearchPreferences`, `useParticipants`, `RouteCard`, `ParticipantRow`), RestaurantDetailScreen (`BusinessHours`, `TravelComparison`, `DetailActionBar`, styles file, `usePlaceDetails` via react-query `useQuery(['placeDetails', id])` with retry and an error+retry UI), LocationPermissionScreen (`PermissionStepCard`, `ManualLocationForm` shared with ChangeLocation, styles file). Remove unused styles in `App.styles.ts` (< 300 lines).
-- [ ] Validate stored travel mode / categories with type guards (drop `as` casts); `useWindowDimensions` instead of module-level `Dimensions`; Results empty state names the selected categories and offers "Clear filters"; remove dead imports/vars.
-- [ ] Accessibility: label + role on every touchable in screens (share, call, hours toggle with `expanded` state, filter pills with readable price labels, permission links, banners), touch targets ≥ 44pt (Results pills, permission links, detail rows, "Add person"), error text announced (`accessibilityLiveRegion`/`AccessibilityInfo.announceForAccessibility`).
-- [ ] Hardcoded strings/duplicated messages → constants; magic numbers → tokens.
-- [ ] Commit per screen.
+**Spec:** the design handoff README and screenshots `2a-home.png`, `2b-loading.png`, `2c-results.png` (path supplied in the agent prompt; not in the repo). High fidelity: sizes, radii, spacing and type are final; map tiles and photos in the mockups are stand-ins. The "Current" designs (1a–1d) are not to be implemented. RestaurantDetail is unchanged.
 
-### Workstream C2 — Components (agent `components`, branch `refactor/components-a11y`)
-**Owns:** `src/components/**` (not `home/`, `detail/`, `location/`), `src/constants/colors.ts`, `src/constants/spacing.ts`, `src/constants/shadows.ts`.
-- [ ] Contrast to WCAG AA (≥ 4.5:1 for text < 18pt): adjust `SUCCESS`, `WARNING`, `OPEN_TEXT`, `CLOSED_TEXT`, and text-on-`PRIMARY` usage; add a unit test computing contrast ratios for each text/background token pair used. Distinguish participants by label, not colour only.
-- [ ] RestaurantList: split `RestaurantCard.tsx` (< 300 lines each); card a11y so the heart is reachable and travel times/price/open state are announced; stable `onToggleSave(id)` so `React.memo` holds; entry animation only on first mount.
-- [ ] FilterModal: merge duplicated platform slider branches and draft state; labels on sliders; close buttons labelled and ≥ 44pt; Apply `disabled` + `accessibilityState`.
-- [ ] Pickers (TravelModePicker, CategoryPicker, SortModal): `accessibilityRole` + `accessibilityState={{ selected }}`; chips ≥ 44pt; remove dead `isDisabled`/`MAX_CATEGORIES` logic or make it real; `React.memo` on LocationInput/CategoryPicker/TravelModePicker; LocationInput `accessibilityLabel` per participant and prediction rows with roles.
-- [ ] Hardcoded colours/strings/magic numbers in components → tokens/constants; iOS shadows (move `overflow: 'hidden'` to an inner view); modal sheets reach the bottom edge using safe-area insets; ImageCarousel width from `onLayout` (no paging drift) and clamped `activeIndex`; RatingDisplay label; AnimatedSplash unused ref.
-- [ ] Commit per component group.
+**User decisions (override the handoff where they differ):**
+- Approved dependencies: `react-native-maps`, `@gorhom/bottom-sheet`, `react-native-reanimated` (+ `react-native-worklets` if required), `react-native-gesture-handler`, via `npx expo install`. Wrap the app in `GestureHandlerRootView` and `BottomSheetModalProvider` as the libraries require.
+- Map providers: platform default — Apple Maps on iOS, Google Maps on Android. The Android Maps SDK key comes from config: add `app.config.ts` that extends `app.json` and sets `android.config.googleMaps.apiKey` from `process.env.GOOGLE_MAPS_ANDROID_API_KEY ?? process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`.
+- No swap button.
+- Small text must pass WCAG AA (4.5:1; 3:1 only for ≥ 18.66px bold or ≥ 24px). Keep the design's fills, dots, bars and layout; add darker text tokens of the same hues for small coloured text (`PRIMARY_TEXT`, `SUCCESS_TEXT`, `PARTICIPANT_TEXT_COLORS`). For white text on blue (primary button, selected pins, rank badges) use the smallest change that passes — prefer a slightly darker blue fill token (`PRIMARY_STRONG`) over changing type sizes — and note it in the report. A unit test computes the contrast ratio of every text/background token pair used by the new UI.
+- 3–4 people: the split bar has one segment per person. Below it, a space-between row of per-person minutes, each in that person's text colour ("You 14 min", then "16 min", …), and the gap label ("Even split" / "{diff} min apart", ≤ 5 min uses `SUCCESS_TEXT`) on its own line beneath. With 2 people use the handoff's single-row layout. The row's `accessibilityLabel` reads every person's minutes plus the gap. Summary bar: "You and Them" for 2, "You and {n} others" for 3–4. Home title: "Where are you two meeting?" for 2, "Where are you all meeting?" for 3–4.
+- Unknown travel time (`minutes === null`): its segment is `GRAY_LIGHT`, its label "—", and no gap label.
+- Loading (2b) is an overlay state rendered by Home over its map (no new navigation route). It consumes `searchMeetingPlaces`' `onProgress`; "Cancel" aborts via the `AbortController`; keep the 30 s timeout behaviour (after 30 s show the existing "taking longer" copy and keep Cancel).
+- "Top picks" chip is hidden for v1. Sort chips: Best match (`'recommended'`), Fairest (`'travelTimeDiff'`), Top rated (`'rating'`), then Filters (opens the existing `FilterModal`). Remove sort options nothing uses.
+- `headerShown: false` on Home and Results. Results "Back" and "Edit" both `goBack()` (Home keeps its state).
+- Motion: 150–200 ms ease-out transitions; pulse ring as specified but disabled when reduce-motion is on. If an animated custom marker is janky on Android, fall back to `showsUserLocation`.
+- New UI ships with accessibility: labels and roles on every control, selected state on chips/pins, touch targets ≥ 44pt, sheet and map not trapping screen-reader focus.
+
+**Owns:** `src/screens/HomeScreen.tsx`, `src/screens/ResultsScreen.tsx`, new `src/components/map/**`, `src/components/home/**`, `src/components/results/**`, `src/components/search/**`, `src/constants/colors.ts` (new tokens only), `App.tsx` (providers), `app.config.ts`, `package.json`. Deletes `StaticMapPreview`, `SortModal`, `CategoryPicker`, `TravelModePicker`, `RestaurantList` once replaced (keep reusable config such as travel-mode labels/icons by moving it to constants).
+
+### Task R1: Dependencies and map plumbing
+- [ ] Install approved deps; babel/reanimated plugin as the installed Reanimated version requires; providers in `App.tsx`; `app.config.ts`. `npx expo-doctor` clean; `npx expo prebuild --platform android --clean --no-install` shows the Maps API key meta-data placeholder wired (then delete generated `android/`).
+- [ ] Shared map pieces in `src/components/map/`: `ParticipantMarker` (14px dot, 3px white border, optional pulse), `MidpointMarker`, `ResultPin` (number, selected state), `RoutePolylines` (one `Polyline` per `routeSegments` entry, 4px, round caps, participant colour), and a `fitToCoordinates` helper with edge padding for the sheet/card. Commit.
+
+### Task R2: Pure view-model utilities (TDD)
+- [ ] `src/utils/split.ts` `computeSplit(travel: ParticipantTravel[]): { segments: { flex: number; colorIndex: number; known: boolean }[]; gapMinutes: number | null; gapLabel: string | null; isEven: boolean; isFair: boolean }` — tests: 14/16 → gap 2 "2 min apart" fair; 15/15 → "Even split"; 12/19 → not fair; any null → gapLabel null and unknown segment.
+- [ ] `src/utils/searchCopy.ts`: `homeTitle(othersCount)`, `participantsSummary(othersCount)`, `modeAndCategoriesLine(mode, categories)`, `searchSubtitle(userAddress, otherAddresses, mode)` — tests for 1 and 3 others.
+- [ ] `src/utils/searchProgress.ts` reducer from `SearchProgress` events to the three step rows (status `pending|active|done`, right-hand value) plus a 0–1 progress fraction — tests for event order, travel-time counts, and that a `travelTimes` event marks earlier steps done.
+- [ ] Contrast test for all new token pairs. Commit.
+
+### Task R3: Home (2a)
+- [ ] Full-bleed `MapView` (top 440px reference) centred on the user with `ParticipantMarker` + pulse; sheet-styled panel from the handoff (grabber, title, route block with You row + "Change", `LocationInput` rows for others with remove controls, dotted connector, Add person, Drive and Categories pills opening bottom-sheet pickers that reuse travel-mode config and `PLACE_CATEGORY_LABELS` with the `MIN_CATEGORIES` rule, primary "Find the middle" button disabled until `isComplete`). Keep the Android limited-precision banner. Uses `useUserLocation`/`useParticipants` from B; keep travel mode and category persistence.
+- [ ] RTL tests: button disabled until every participant has an address; category picker refuses to deselect the last category. Commit.
+
+### Task R4: Loading (2b)
+- [ ] `SearchProgressOverlay` over Home's map: frame all participants + midpoint, `RoutePolylines`, markers, progress card (title, subtitle, three steps with spinner/check, progress bar, Cancel). Driven by the R2 reducer. Cancel/timeout behaviour per decisions. On `results` navigate to Results; on `empty`/`error` navigate to NoResults with the message (existing behaviour). RTL test: Cancel calls abort and hides the overlay. Commit.
+
+### Task R5: Results (2c)
+- [ ] Full-bleed map with participant dots and numbered `ResultPin`s; floating summary bar (back, summary lines, Edit); `@gorhom/bottom-sheet` with snap points ~30% / 54% (default) / 90%, header "{count} places in the middle", sort chips + Filters chip, `BottomSheetFlatList` of `ResultRow` (76px thumbnail with rank badge, name + heart via `useSavedPlaces`, meta line, split bar + labels per decisions). Tap row → RestaurantDetail. Selected id shared: tapping a pin scrolls to and highlights its row; the top visible row highlights its pin. Empty filter state uses existing copy inside the sheet. Haptics per handoff.
+- [ ] RTL tests: sort chips reorder rows; tapping a pin selects the matching row; heart toggles saved state. Commit.
+
+### Task R6: Cleanup
+- [ ] Delete replaced components and dead styles; no file over 300 lines; `npm run verify`; `npx expo export --platform android --platform ios`. Merge `origin/main`, verify, push. Report includes a manual device QA checklist (iOS + Android) for everything not provable in Jest.
+
+---
+
+## Phase 3 — Refactors & accessibility (after 2R merges)
+
+Everything the redesign replaced is out of scope here. Use the colour tokens 2R introduced.
+
+### Workstream C1 — Remaining screens (agent `screens`, branch `refactor/screens`)
+**Owns:** `RestaurantDetailScreen.tsx`, `LocationPermissionScreen.tsx`, `ChangeLocationScreen.tsx`, `NoResultsScreen.tsx`, `src/styles/**`, new `src/components/detail/**`, `src/components/location/**`, new hooks.
+- [ ] Split each screen file to < 300 lines: RestaurantDetailScreen (`BusinessHours`, `TravelComparison`, `DetailActionBar`, styles file, `usePlaceDetails` via react-query `useQuery(['placeDetails', id])` with retry and an error + retry UI), LocationPermissionScreen (`PermissionStepCard`, `ManualLocationForm` shared with ChangeLocation, styles file). Remove styles in `src/styles/` that nothing uses.
+- [ ] `useWindowDimensions` instead of module-level `Dimensions`; remove dead imports/vars; type guards instead of `as` casts.
+- [ ] Accessibility: label + role on every touchable (share, call, hours toggle with `expanded` state, permission links, banners), touch targets ≥ 44pt (permission links, detail rows), errors announced.
+- [ ] Hardcoded strings/duplicated messages → constants; magic numbers → tokens; text colours meet AA. Commit per screen.
+
+### Workstream C2 — Remaining components (agent `components`, branch `refactor/components-a11y`)
+**Owns:** `FilterModal`, `ImageCarousel`, `RatingDisplay`, `LocationInput`, `ErrorBoundary`, `OfflineNotice`, `AnimatedSplash`, `LoadingOverlay`, `src/constants/spacing.ts`, `src/constants/shadows.ts`, `src/constants/colors.ts` (existing tokens).
+- [ ] FilterModal: merge duplicated platform slider branches and draft state; < 300 lines; labelled sliders; close button labelled and ≥ 44pt; Apply `disabled` + `accessibilityState`.
+- [ ] LocationInput: `React.memo`, `accessibilityLabel` per participant, prediction rows with roles; dropdown not hidden under sibling rows.
+- [ ] ImageCarousel width from `onLayout` (no paging drift), clamped `activeIndex`, labelled heart; RatingDisplay label; AnimatedSplash unused ref; iOS shadows not clipped by `overflow: 'hidden'`; modal sheets reach the bottom edge using safe-area insets.
+- [ ] Remaining hardcoded colours/strings/magic numbers in these components → tokens/constants; existing colour tokens used for small text meet AA (extend the contrast test). Commit per component group.
 
 ---
 
 ## Phase 4 — Integrator wrap-up
 - [ ] Update README (setup: `.env` with `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`, required Google APIs incl. Places API (New), `npm run verify`), TECHNICAL_DOCUMENTATION (architecture after refactor), CLAUDE.md SDK version and commands.
-- [ ] Whole-repo review; fix findings; final report to the user including manual steps (enable Places API (New) on the key, rename EAS env var, run an EAS preview build and smoke-test on device).
+- [ ] Whole-repo review; fix findings; final report to the user including manual steps (enable Places API (New) on the key, rename the EAS env var to `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`, enable Maps SDK for Android and create an Android-restricted key as `GOOGLE_MAPS_ANDROID_API_KEY`, run an EAS preview build and smoke-test on iOS and Android).
