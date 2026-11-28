@@ -130,6 +130,93 @@ export const isDistanceMatrixResponse = (value: unknown): value is DistanceMatri
         isRecord(row) && isArrayOf(row.elements, isDistanceMatrixElement));
 
 // ---------------------------------------------------------------------------
+// Places API (New) (places.googleapis.com/v1)
+// ---------------------------------------------------------------------------
+
+export interface PlacesLatLng {
+    latitude: number;
+    longitude: number;
+}
+
+export interface LocalizedText {
+    text: string;
+}
+
+/** A Place resource. Every field is optional because the field mask decides what comes back. */
+export interface PlaceResource {
+    id?: string;
+    displayName?: LocalizedText;
+    formattedAddress?: string;
+    shortFormattedAddress?: string;
+    location?: PlacesLatLng;
+    rating?: number;
+    userRatingCount?: number;
+    priceLevel?: string;
+    photos?: { name: string }[];
+    types?: string[];
+    businessStatus?: string;
+    currentOpeningHours?: { openNow?: boolean };
+    regularOpeningHours?: { weekdayDescriptions?: string[] };
+    nationalPhoneNumber?: string;
+    utcOffsetMinutes?: number;
+    editorialSummary?: LocalizedText;
+}
+
+/** Nearby Search returns `{}` (no `places` key) when nothing matched. */
+export interface PlacesNearbyResponse {
+    places?: PlaceResource[];
+}
+
+export interface AutocompletePlacePrediction {
+    placeId: string;
+    text: LocalizedText;
+}
+
+export interface PlacesAutocompleteResponse {
+    suggestions?: { placePrediction?: AutocompletePlacePrediction }[];
+}
+
+const isPlacesLatLng = (value: unknown): value is PlacesLatLng =>
+    isRecord(value) && isNumber(value.latitude) && isNumber(value.longitude);
+const isLocalizedText = (value: unknown): value is LocalizedText => isRecord(value) && isString(value.text);
+const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
+const isPhoto = (value: unknown): value is { name: string } => isRecord(value) && isString(value.name);
+
+export const isPlaceResource = (value: unknown): value is PlaceResource =>
+    isRecord(value) &&
+    isOptional(value.id, isString) &&
+    isOptional(value.displayName, isLocalizedText) &&
+    isOptional(value.formattedAddress, isString) &&
+    isOptional(value.shortFormattedAddress, isString) &&
+    isOptional(value.location, isPlacesLatLng) &&
+    isOptional(value.rating, isNumber) &&
+    isOptional(value.userRatingCount, isNumber) &&
+    isOptional(value.priceLevel, isString) &&
+    isOptional(value.photos, (v): v is { name: string }[] => isArrayOf(v, isPhoto)) &&
+    isOptional(value.types, isStringArray) &&
+    isOptional(value.businessStatus, isString) &&
+    isOptional(value.currentOpeningHours, (v): v is { openNow?: boolean } =>
+        isRecord(v) && isOptional(v.openNow, isBoolean)) &&
+    isOptional(value.regularOpeningHours, (v): v is { weekdayDescriptions?: string[] } =>
+        isRecord(v) && isOptional(v.weekdayDescriptions, isStringArray)) &&
+    isOptional(value.nationalPhoneNumber, isString) &&
+    isOptional(value.utcOffsetMinutes, isNumber) &&
+    isOptional(value.editorialSummary, isLocalizedText);
+
+export const isPlacesNearbyResponse = (value: unknown): value is PlacesNearbyResponse =>
+    isRecord(value) && isOptional(value.places, (v): v is PlaceResource[] => isArrayOf(v, isPlaceResource));
+
+const isAutocompleteSuggestion = (value: unknown): value is { placePrediction?: AutocompletePlacePrediction } =>
+    isRecord(value) &&
+    isOptional(value.placePrediction, (v): v is AutocompletePlacePrediction =>
+        isRecord(v) && isString(v.placeId) && isLocalizedText(v.text));
+
+export const isPlacesAutocompleteResponse = (value: unknown): value is PlacesAutocompleteResponse =>
+    isRecord(value) &&
+    isOptional(value.suggestions, (v): v is { placePrediction?: AutocompletePlacePrediction }[] =>
+        isArrayOf(v, isAutocompleteSuggestion));
+
+// ---------------------------------------------------------------------------
 // Legacy Places web service (being replaced by Places API (New))
 // ---------------------------------------------------------------------------
 

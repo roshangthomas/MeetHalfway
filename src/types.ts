@@ -10,6 +10,44 @@ export interface Participant {
     location: Location | null;
 }
 
+/** One participant's journey to a venue. Null fields mean unknown (the API gave no route). */
+export interface ParticipantTravel {
+    minutes: number | null;
+    durationText: string | null;
+    distanceMeters: number | null;
+    distanceText: string | null;
+}
+
+/** Regular weekly hours, Monday first, as Places API (New) returns them. */
+export interface OpeningHours {
+    weekdayDescriptions: string[];
+}
+
+/** A venue as returned by Nearby Search, before travel times and ranking are added. */
+export interface PlaceSummary {
+    id: string;
+    name: string;
+    latitude: number;
+    longitude: number;
+    address: string | null;
+    rating: number | null;
+    totalRatings: number | null;
+    /** 0 = free … 4 = very expensive; null = unknown. */
+    priceLevel: number | null;
+    types: string[];
+    photoUrls: string[];
+    isOpenNow: boolean | null;
+}
+
+/** Fields only fetched for the detail screen. */
+export interface PlaceDetails {
+    phoneNumber: string | null;
+    openingHours: OpeningHours | null;
+    isOpenNow: boolean | null;
+    utcOffsetMinutes: number | null;
+    editorialSummary: string | null;
+}
+
 export interface Restaurant {
     id: string;
     name: string;

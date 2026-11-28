@@ -13,6 +13,8 @@ export const MAP_CONFIG = {
 export const SEARCH_RADIUS = {
     DEFAULT: 1500,
     EXPANDED: [500, 1500, 3000, 5000, 10000, 15000, 20000, 25000, 30000],
+    /** Places API (New) caps circle radii at 50 km (search restriction and autocomplete bias). */
+    MAX: 50000,
 } as const;
 
 export const MAX_RESULTS = {
