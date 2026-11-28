@@ -12,7 +12,7 @@ export const NoResultsScreen = ({ navigation, route }: NoResultsScreenProps) => 
     const { errorMessage } = route.params;
 
     const handleGoBack = () => {
-        navigation.navigate('Home');
+        navigation.popTo('Home');
     };
 
     return (

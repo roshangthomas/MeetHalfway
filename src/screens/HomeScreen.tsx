@@ -10,6 +10,7 @@ import {
     LayoutAnimation,
     UIManager,
 } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { TravelModePicker } from '../components/TravelModePicker';
@@ -75,7 +76,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         promptForPreciseLocation,
     } = useLocationPermission();
 
-    const scrollViewRef = useRef<ScrollView>(null);
+    const scrollViewRef = useRef<ScrollViewInstance>(null);
     const preferencesLoaded = useRef(false);
 
     // Load saved preferences on mount

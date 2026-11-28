@@ -7,6 +7,7 @@ import {
     Platform,
     KeyboardAvoidingView,
 } from 'react-native';
+import type { ScrollViewInstance, ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -39,8 +40,8 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
         openSettings,
     } = useLocationPermission();
 
-    const scrollViewRef = useRef<ScrollView>(null);
-    const locationInputRef = useRef<View>(null);
+    const scrollViewRef = useRef<ScrollViewInstance>(null);
+    const locationInputRef = useRef<ViewInstance>(null);
 
     useEffect(() => {
         if (route.params?.permissionDenied) {
@@ -82,7 +83,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
             const location = await getCurrentLocation();
             setError(null);
 
-            navigation.navigate('Home', {
+            navigation.popTo('Home', {
                 newLocation: location,
                 newAddress: "Current Location"
             });
@@ -110,7 +111,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
         try {
             const geocodedLocation = await resolveLocation(userAddress, userPlaceId);
 
-            navigation.navigate('Home', {
+            navigation.popTo('Home', {
                 newLocation: geocodedLocation,
                 newAddress: userAddress
             });
@@ -125,7 +126,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     const handlePreciseLocationPrompt = () => {
         promptForPreciseLocation((location) => {
-            navigation.navigate('Home', {
+            navigation.popTo('Home', {
                 newLocation: location,
                 newAddress: "Current Location"
             });
