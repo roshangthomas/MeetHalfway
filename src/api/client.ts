@@ -1,5 +1,5 @@
 import axios, { AxiosInstance } from 'axios';
-import { GOOGLE_MAPS_API_KEY } from '@env';
+import { GOOGLE_MAPS_API_KEY } from '../config/env';
 import { logger, handleAxiosError } from '../utils';
 
 interface CacheEntry<T = unknown> {

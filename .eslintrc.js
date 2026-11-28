@@ -1,11 +1,10 @@
 // https://docs.expo.dev/guides/using-eslint/
 module.exports = {
+  // Stop config lookup here so a checkout nested inside another project
+  // (e.g. a git worktree) does not pick up the parent's config.
+  root: true,
   extends: 'expo',
   ignorePatterns: ['/dist/*', '/android/*', '/ios/*', '/coverage/*'],
-  settings: {
-    // Virtual module provided by react-native-dotenv at build time.
-    'import/core-modules': ['@env'],
-  },
   rules: {
     'no-console': 'error',
   },
