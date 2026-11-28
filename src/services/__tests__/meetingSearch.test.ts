@@ -1,0 +1,172 @@
+import { googleMapsClient, placesClient } from '../../api/client';
+import { createAppError } from '../../api/apiErrors';
+import { ERROR_MESSAGES } from '../../constants';
+import { MeetingSearchInput, searchMeetingPlaces } from '../meetingSearch';
+import { installFakeGoogle, RecordedCall } from '../__testUtils__/fakeGoogle';
+import { createWorld, FAIR, NEAR_USER, THEM, USER, venueAt } from '../__testUtils__/meetingWorld';
+
+jest.mock('../../api/client', () => ({
+    ...jest.requireActual<typeof import('../../api/client')>('../../api/client'),
+    googleMapsClient: { get: jest.fn(), clearCache: jest.fn() },
+    placesClient: { get: jest.fn(), post: jest.fn(), clearCache: jest.fn() },
+}));
+
+const other = (address: string, name = 'Them', placeId: string | null = null, sessionToken: string | null = null) => ({
+    name,
+    address,
+    placeId,
+    sessionToken,
+});
+
+const input = (overrides: Partial<MeetingSearchInput> = {}): MeetingSearchInput => ({
+    user: { location: USER, address: 'Current Location' },
+    others: [other('Berkeley')],
+    travelMode: 'driving',
+    categories: ['cafe'],
+    ...overrides,
+});
+
+const nearbyCalls = (calls: RecordedCall[]) => calls.filter((call) => call.path === '/places:searchNearby');
+const radiusOf = (payload: object): number | null => {
+    const match = JSON.stringify(payload).match(/"radius":(\d+)/);
+    return match ? Number(match[1]) : null;
+};
+const matrixDestinations = (call: RecordedCall) =>
+    'destinations' in call.payload ? String(call.payload.destinations).split('|') : [];
+
+beforeEach(() => {
+    jest.clearAllMocks();
+});
+
+describe('searchMeetingPlaces', () => {
+    it('should return venues ranked by score with the participants and search center', async () => {
+        installFakeGoogle(createWorld());
+        const result = await searchMeetingPlaces(input());
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.restaurants.map((r) => r.id)[0]).toBe('fair');
+        expect(result.restaurants[0]).toMatchObject({ maxTimeDifference: 0, averageTravelTime: 35 });
+        expect(result.restaurants[0].travel.map((t) => t.minutes)).toEqual([35, 35]);
+        expect(result.participants).toEqual([
+            { name: 'You', address: 'Current Location', location: USER },
+            { name: 'Them', address: 'Berkeley', placeId: null, location: THEM },
+        ]);
+    });
+
+    it('should report the center the venues were actually searched around', async () => {
+        const calls = installFakeGoogle(createWorld());
+        const result = await searchMeetingPlaces(input());
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.searchCenter).toEqual(FAIR.location);
+        const lastNearby = nearbyCalls(calls).at(-1);
+        expect(lastNearby?.payload).toMatchObject({ locationRestriction: { circle: { center: result.searchCenter } } });
+    });
+
+    it('should rank a venue with partial travel data below venues with complete data', async () => {
+        installFakeGoogle(createWorld({ unreachableLatitudes: [FAIR.location.latitude] }));
+        const result = await searchMeetingPlaces(input());
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        const last = result.restaurants[result.restaurants.length - 1];
+        expect(last.id).toBe('fair');
+        expect(last.maxTimeDifference).toBeNull();
+    });
+
+    it('should measure travel only to the 40 venues nearest the center and return at most 20', async () => {
+        const venues = Array.from({ length: 45 }, (_, i) => venueAt(`v${i}`, 37.835 + i / 10000));
+        const calls = installFakeGoogle(createWorld({ venues }));
+        const result = await searchMeetingPlaces(input());
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.restaurants).toHaveLength(20);
+        const measured = calls.filter((c) => c.path === '/distancematrix/json').flatMap(matrixDestinations);
+        const farthest = venues.slice(40).map((v) => `${v.location.latitude},${v.location.longitude}`);
+        expect(measured.some((destination) => farthest.includes(destination))).toBe(false);
+    });
+
+    it('should resolve a selected prediction with its session token', async () => {
+        const calls = installFakeGoogle(createWorld());
+        await searchMeetingPlaces(input({ others: [other('Emeryville, CA', 'Them', 'selected', 'tok-1')] }));
+        expect(calls.find((c) => c.path === '/places/selected')?.payload).toEqual({ sessionToken: 'tok-1' });
+    });
+
+    it('should return the invalid-address message when "Them 2" cannot be geocoded', async () => {
+        installFakeGoogle(createWorld());
+        const result = await searchMeetingPlaces(input({ others: [other('Berkeley', 'Them 1'), other('Atlantis', 'Them 2')] }));
+        expect(result).toEqual({ kind: 'error', message: ERROR_MESSAGES.PARTNER_LOCATION_INVALID });
+    });
+
+    it.each([
+        ['REQUEST_DENIED', ERROR_MESSAGES.API_KEY_INVALID],
+        ['OVER_QUERY_LIMIT', ERROR_MESSAGES.API_QUOTA_EXCEEDED],
+    ])('should report a %s geocoding failure as an error, not as empty', async (status, message) => {
+        const world = createWorld();
+        installFakeGoogle({ ...world, legacy: (endpoint, params) => (endpoint === '/geocode/json' ? { status, results: [] } : world.legacy(endpoint, params)) });
+        await expect(searchMeetingPlaces(input())).resolves.toEqual({ kind: 'error', message });
+    });
+
+    it.each([
+        ['API_KEY_INVALID', ERROR_MESSAGES.API_KEY_INVALID],
+        ['NETWORK', ERROR_MESSAGES.NETWORK_ERROR],
+    ] as const)('should report a %s Nearby Search failure as an error', async (code, message) => {
+        installFakeGoogle({
+            ...createWorld(),
+            placesPost: () => {
+                throw createAppError(code);
+            },
+        });
+        await expect(searchMeetingPlaces(input())).resolves.toEqual({ kind: 'error', message });
+    });
+
+    it('should return empty only after every radius succeeded with nothing', async () => {
+        const calls = installFakeGoogle({ ...createWorld(), placesPost: () => ({}) });
+        const result = await searchMeetingPlaces(input());
+
+        expect(result).toEqual({ kind: 'empty', message: ERROR_MESSAGES.NO_PLACES_FOUND });
+        // 9 radii around the route midpoint (practical midpoint), then 8 around the search center.
+        expect(nearbyCalls(calls).map((call) => radiusOf(call.payload))).toEqual([
+            500, 1500, 3000, 5000, 10000, 15000, 20000, 25000, 30000,
+            1500, 3000, 5000, 10000, 15000, 20000, 25000, 30000,
+        ]);
+    });
+
+    it('should stop and make no further client calls once aborted', async () => {
+        const controller = new AbortController();
+        const world = createWorld();
+        const calls = installFakeGoogle({
+            ...world,
+            legacy: (endpoint, params) => {
+                if (endpoint === '/geocode/json') {
+                    controller.abort();
+                    return new Promise(() => undefined);
+                }
+                return world.legacy(endpoint, params);
+            },
+        });
+
+        const result = await searchMeetingPlaces(input(), { signal: controller.signal });
+
+        expect(result).toEqual({ kind: 'error', message: ERROR_MESSAGES.SEARCH_CANCELLED });
+        expect(calls.map((call) => call.path)).toEqual(['/geocode/json']);
+        // Not even attempted (the real client would refuse an aborted request, hiding the call).
+        expect(jest.mocked(googleMapsClient.get)).toHaveBeenCalledTimes(1);
+        expect(jest.mocked(placesClient.post)).not.toHaveBeenCalled();
+    });
+
+    it('should not search at all when already aborted', async () => {
+        const calls = installFakeGoogle(createWorld());
+        const controller = new AbortController();
+        controller.abort();
+        const result = await searchMeetingPlaces(input(), { signal: controller.signal });
+        expect(result).toEqual({ kind: 'error', message: ERROR_MESSAGES.SEARCH_CANCELLED });
+        expect(calls).toHaveLength(0);
+    });
+
+    it('should keep partial results usable when a venue has no rating', async () => {
+        installFakeGoogle(createWorld({ venues: [{ ...NEAR_USER, rating: undefined }, FAIR] }));
+        const result = await searchMeetingPlaces(input());
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.restaurants.every((r) => Number.isFinite(r.score))).toBe(true);
+    });
+});

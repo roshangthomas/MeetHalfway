@@ -13,9 +13,13 @@ export function validated<T>(data: unknown, guard: ResponseGuard<T>): T {
     return data;
 }
 
-/** Resolves only when the signal aborts, then rejects like the real clients do. */
+/** Never resolves; rejects like the real clients do once the signal is (or already was) aborted. */
 export function pendingUntilAborted(signal?: AbortSignal): Promise<never> {
     return new Promise((_, reject) => {
+        if (signal?.aborted) {
+            reject(createAppError('CANCELLED'));
+            return;
+        }
         signal?.addEventListener('abort', () => reject(createAppError('CANCELLED')));
     });
 }

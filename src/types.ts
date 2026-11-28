@@ -8,6 +8,8 @@ export interface Participant {
     address: string;
     placeId?: string | null;
     location: Location | null;
+    /** Autocomplete session token for `placeId`; ended (and dropped) once the place is resolved. */
+    sessionToken?: string | null;
 }
 
 /** One participant's journey to a venue. Null fields mean unknown (the API gave no route). */
@@ -46,6 +48,25 @@ export interface PlaceDetails {
     isOpenNow: boolean | null;
     utcOffsetMinutes: number | null;
     editorialSummary: string | null;
+}
+
+/**
+ * A venue with travel times and ranking. Final shape of `Restaurant`; the screens switch over
+ * to it when the UI is wired to the new data layer.
+ */
+export interface ScoredVenue extends PlaceSummary {
+    /** Same order as the participants; index 0 is the user. */
+    travel: ParticipantTravel[];
+    /** Minutes; null when any travel time is unknown. */
+    maxTimeDifference: number | null;
+    /** Minutes; null when any travel time is unknown. */
+    averageTravelTime: number | null;
+    /** Ranking score, higher is better. */
+    score: number;
+    phoneNumber?: string | null;
+    openingHours?: OpeningHours | null;
+    utcOffsetMinutes?: number | null;
+    editorialSummary?: string | null;
 }
 
 export interface Restaurant {
