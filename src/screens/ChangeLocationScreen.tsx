@@ -21,7 +21,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ExpoLocation from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocationPermission } from '../hooks/useLocationPermission';
-import { logger, resolveLocation } from '../utils';
+import { logger } from '../utils';
+import { resolveLocation } from '../services/geocoding';
 
 type ChangeLocationScreenProps = NativeStackScreenProps<RootStackParamList, 'ChangeLocation'>;
 

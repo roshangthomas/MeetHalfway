@@ -35,7 +35,8 @@ import * as ExpoLocation from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants';
 import { useLocationPermission } from '../hooks/useLocationPermission';
-import { formatAddressForDisplay, logger, resolveLocation, hapticMedium, hapticLight } from '../utils';
+import { formatAddressForDisplay, logger, hapticMedium, hapticLight } from '../utils';
+import { resolveLocation } from '../services/geocoding';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import StaticMapPreview from '../components/StaticMapPreview';
 

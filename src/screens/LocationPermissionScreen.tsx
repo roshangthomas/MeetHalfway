@@ -22,7 +22,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList, Location as LocationType } from '../types';
 import { ERROR_MESSAGES, COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
 import { Ionicons } from '@expo/vector-icons';
-import { logger, resolveLocation } from '../utils';
+import { logger } from '../utils';
+import { resolveLocation } from '../services/geocoding';
 
 type LocationPermissionScreenProps = NativeStackScreenProps<RootStackParamList, 'LocationPermission'>;
 

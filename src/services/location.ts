@@ -6,10 +6,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     GooglePlaceResult,
     isDirectionsResponse,
-    isGeocodingResponse,
     isLegacyPlacesResponse,
 } from '../types/api';
-import { logger, isKnownErrorMessage, buildPhotoUrl } from '../utils';
+import { logger, buildPhotoUrl } from '../utils';
 import { googleMapsClient, ENDPOINTS, CACHE_TTL } from '../api/client';
 import { getBatchTravelInfo, VenueLocation } from './distanceMatrix';
 import { scoreVenue } from './scoring';
@@ -144,44 +143,6 @@ export const getCurrentLocation = async (
         }
         logger.error('Error getting current location:', error);
         throw new Error(ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE);
-    }
-};
-
-export const geocodeAddress = async (address: string): Promise<LocationType> => {
-    try {
-        const response = await googleMapsClient.get(
-            ENDPOINTS.geocode,
-            { address },
-            isGeocodingResponse,
-            { cacheTTL: CACHE_TTL.GEOCODE }
-        );
-
-        if (response.status === 'ZERO_RESULTS') {
-            throw new Error(ERROR_MESSAGES.PARTNER_LOCATION_INVALID);
-        }
-
-        if (response.status === 'REQUEST_DENIED') {
-            throw new Error(ERROR_MESSAGES.API_KEY_INVALID);
-        }
-
-        if (response.status === 'OVER_QUERY_LIMIT') {
-            throw new Error(ERROR_MESSAGES.API_QUOTA_EXCEEDED);
-        }
-
-        if (response.status !== 'OK' || response.results.length === 0) {
-            throw new Error(ERROR_MESSAGES.GEOCODING_FAILED);
-        }
-
-        const { lat, lng } = response.results[0].geometry.location;
-        return { latitude: lat, longitude: lng };
-    } catch (error: unknown) {
-        logger.error('Geocoding error:', error);
-
-        if (error instanceof Error && isKnownErrorMessage(error.message)) {
-            throw error;
-        }
-
-        throw new Error(ERROR_MESSAGES.GEOCODING_FAILED);
     }
 };
 
