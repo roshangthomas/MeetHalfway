@@ -24,5 +24,11 @@ export const INFO_MESSAGES = {
     LOADING_DETAILS: 'Loading details...',
 } as const;
 
+/** Screen-reader labels for controls that have no visible text of their own. */
+export const ACCESSIBILITY_LABELS = {
+    MIN_RATING_SLIDER: 'Minimum rating',
+    MAX_PRICE_SLIDER: 'Maximum price level',
+} as const;
+
 export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;
 export type InfoMessageKey = keyof typeof INFO_MESSAGES;

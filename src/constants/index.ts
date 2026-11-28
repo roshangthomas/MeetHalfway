@@ -5,6 +5,7 @@ export { SHADOWS } from './shadows';
 export {
     ERROR_MESSAGES,
     INFO_MESSAGES,
+    ACCESSIBILITY_LABELS,
     type ErrorMessageKey,
     type InfoMessageKey,
 } from './messages';
