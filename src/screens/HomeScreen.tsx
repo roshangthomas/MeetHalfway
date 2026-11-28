@@ -28,7 +28,7 @@ import {
 import { searchRestaurants, getTravelInfo } from '../services/places';
 import { Location, Restaurant, TravelMode, PlaceCategory, Participant, RootStackParamList } from '../types';
 import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, MAX_RESULTS, MAX_PARTICIPANTS, PARTICIPANT_COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
+import { ERROR_MESSAGES, MAX_RESULTS, PARTICIPANT_COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { LoadingOverlay } from '../components/LoadingOverlay';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -36,16 +36,12 @@ import * as ExpoLocation from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants';
 import { useLocationPermission } from '../hooks/useLocationPermission';
+import { useParticipants } from '../hooks/useParticipants';
 import { formatAddressForDisplay, logger, resolveLocation, hapticMedium, hapticLight } from '../utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import StaticMapPreview from '../components/StaticMapPreview';
 
 type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
-
-interface ParticipantEntry {
-    address: string;
-    placeId: string | null;
-}
 
 const STORAGE_KEYS = {
     TRAVEL_MODE: '@meethalfway/travelMode',
@@ -58,9 +54,14 @@ if (Platform.OS === 'android') {
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => {
-    const [participants, setParticipants] = useState<ParticipantEntry[]>([
-        { address: '', placeId: null },
-    ]);
+    const {
+        participants,
+        add: addParticipantEntry,
+        remove: removeParticipantEntry,
+        update: updateParticipant,
+        canAdd: canAddParticipant,
+        isComplete: allParticipantsHaveAddress,
+    } = useParticipants();
     const [userAddress, setUserAddress] = useState<string | null>(null);
     const [userLocation, setUserLocation] = useState<Location | null>(null);
     const [loading, setLoading] = useState(false);
@@ -245,26 +246,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         });
     };
 
-    const updateParticipant = (index: number, updates: Partial<ParticipantEntry>) => {
-        setParticipants(prev => {
-            const next = [...prev];
-            next[index] = { ...next[index], ...updates };
-            return next;
-        });
-    };
-
     const addParticipant = () => {
-        if (participants.length < MAX_PARTICIPANTS - 1) {
-            hapticLight();
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            setParticipants(prev => [...prev, { address: '', placeId: null }]);
-        }
-    };
-
-    const removeParticipant = (index: number) => {
+        if (!canAddParticipant) return;
         hapticLight();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        setParticipants(prev => prev.filter((_, i) => i !== index));
+        addParticipantEntry();
+    };
+
+    const removeParticipant = (id: string) => {
+        hapticLight();
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        removeParticipantEntry(id);
     };
 
     const handleSearch = async () => {
@@ -412,8 +404,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         });
     };
 
-    const allParticipantsHaveAddress = participants.every(p => p.address.trim().length > 0);
-
     return (
         <ErrorBoundary>
             <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
@@ -506,7 +496,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                         </View>
 
                                         {participants.map((participant, index) => (
-                                            <React.Fragment key={index}>
+                                            <React.Fragment key={participant.id}>
                                                 <View style={styles.routeConnector}>
                                                     <View style={styles.routeDotSmall} />
                                                     <View style={styles.routeDotSmall} />
@@ -522,10 +512,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                                             <LocationInput
                                                                 value={participant.address}
                                                                 onChangeText={(text) => {
-                                                                    updateParticipant(index, { address: text, placeId: null });
+                                                                    updateParticipant(participant.id, { address: text, placeId: null, sessionToken: null });
                                                                 }}
                                                                 onPlaceSelected={(placeId, description) => {
-                                                                    updateParticipant(index, { placeId, address: description });
+                                                                    updateParticipant(participant.id, { placeId, address: description });
                                                                 }}
                                                                 placeholder="Enter location..."
                                                                 userLocation={userLocation}
@@ -534,7 +524,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                                         {participants.length > 1 && (
                                                             <TouchableOpacity
                                                                 style={styles.removeParticipantButton}
-                                                                onPress={() => removeParticipant(index)}
+                                                                onPress={() => removeParticipant(participant.id)}
                                                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                                                 accessibilityLabel={`Remove participant ${index + 1}`}
                                                                 accessibilityRole="button"
@@ -548,7 +538,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                             </React.Fragment>
                                         ))}
 
-                                        {participants.length < MAX_PARTICIPANTS - 1 && (
+                                        {canAddParticipant && (
                                             <TouchableOpacity
                                                 style={styles.addParticipantButton}
                                                 onPress={addParticipant}
