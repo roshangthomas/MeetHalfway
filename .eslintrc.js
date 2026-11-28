@@ -15,8 +15,8 @@ module.exports = {
       rules: { 'no-console': 'off' },
     },
     {
-      // Node-side build scripts and config files.
-      files: ['scripts/**/*.js', 'plugins/**/*.js', '*.config.js', '.eslintrc.js'],
+      // Node-side config files.
+      files: ['*.config.js', '.eslintrc.js'],
       env: { node: true },
       rules: { 'no-console': 'off' },
     },
