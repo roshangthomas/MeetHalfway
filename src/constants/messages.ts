@@ -26,6 +26,7 @@ export const INFO_MESSAGES = {
     DETECTING_LOCATION: 'Detecting location...',
     GETTING_LOCATION: 'Getting your location...',
     LOADING_DETAILS: 'Loading details...',
+    HOURS_NOT_AVAILABLE: 'Hours not available',
 } as const;
 
 export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;
