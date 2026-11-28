@@ -1,23 +1,7 @@
 import { googleMapsClient, ENDPOINTS, CACHE_TTL } from '../api/client';
 import { Location, TravelMode } from '../types';
+import { isDistanceMatrixResponse } from '../types/api';
 import { logger } from '../utils/logger';
-
-interface DistanceMatrixElement {
-    status: string;
-    duration?: { text: string; value: number };
-    distance?: { text: string; value: number };
-}
-
-interface DistanceMatrixRow {
-    elements: DistanceMatrixElement[];
-}
-
-interface DistanceMatrixResponse {
-    status: string;
-    origin_addresses: string[];
-    destination_addresses: string[];
-    rows: DistanceMatrixRow[];
-}
 
 export interface BatchTravelResult {
     venueId: string;
@@ -81,9 +65,10 @@ const processBatch = async (
 
     logger.info(`Distance Matrix: Processing ${venues.length} venues for ${origins.length} origins`);
 
-    const response = await googleMapsClient.get<DistanceMatrixResponse>(
+    const response = await googleMapsClient.get(
         ENDPOINTS.distanceMatrix,
         { origins: originsStr, destinations, mode },
+        isDistanceMatrixResponse,
         { cacheTTL: CACHE_TTL.DISTANCE_MATRIX }
     );
 
@@ -115,13 +100,14 @@ export const getSingleTravelInfo = async (
     mode: TravelMode
 ): Promise<{ distance: string; duration: string; durationMinutes: number }> => {
     try {
-        const response = await googleMapsClient.get<DistanceMatrixResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.distanceMatrix,
             {
                 origins: formatLocation(origin),
                 destinations: formatLocation(destination),
                 mode,
             },
+            isDistanceMatrixResponse,
             { cacheTTL: CACHE_TTL.DISTANCE_MATRIX }
         );
 

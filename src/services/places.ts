@@ -1,26 +1,27 @@
 import { Location, Restaurant, TravelMode, PlaceCategory } from '../types';
 import {
-    GooglePlacesResponse,
-    GoogleDirectionsResponse,
-    GooglePlacesAutocompleteResponse,
-    GooglePlaceDetailsResponse,
-    GooglePlaceDetailsGeoResponse,
+    isDirectionsResponse,
+    isLegacyAutocompleteResponse,
+    isLegacyPlaceDetailsGeoResponse,
+    isLegacyPlaceDetailsResponse,
+    isLegacyPlacesResponse,
     PlacePrediction,
     TravelInfo,
 } from '../types/api';
 import { logger, buildPhotoUrl } from '../utils';
 import { SEARCH_RADIUS } from '../constants';
-import { googleMapsClient, ENDPOINTS, CACHE_TTL } from '../api/client';
+import { googleMapsClient, ENDPOINTS, CACHE_TTL, QueryParams } from '../api/client';
 
 // Lightweight fetch for editorial summary only (cached alongside other details)
 const fetchEditorialSummary = async (placeId: string): Promise<string | undefined> => {
     try {
-        const response = await googleMapsClient.get<GooglePlaceDetailsResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.placeDetails,
             {
                 place_id: placeId,
                 fields: 'editorial_summary',
             },
+            isLegacyPlaceDetailsResponse,
             { cacheTTL: CACHE_TTL.PLACE_DETAILS }
         );
         return response.result?.editorial_summary?.overview;
@@ -34,13 +35,14 @@ export const searchRestaurants = async (
     category: PlaceCategory
 ): Promise<Restaurant[]> => {
     try {
-        const response = await googleMapsClient.get<GooglePlacesResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.placesNearby,
             {
                 location: `${location.latitude},${location.longitude}`,
                 radius: SEARCH_RADIUS.DEFAULT,
                 type: category,
             },
+            isLegacyPlacesResponse,
             { cacheTTL: CACHE_TTL.PLACES_NEARBY }
         );
 
@@ -87,13 +89,14 @@ export const getTravelInfo = async (
     mode: TravelMode
 ): Promise<TravelInfo> => {
     try {
-        const response = await googleMapsClient.get<GoogleDirectionsResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.directions,
             {
                 origin: `${origin.latitude},${origin.longitude}`,
                 destination: `${destination.latitude},${destination.longitude}`,
                 mode,
             },
+            isDirectionsResponse,
             { cacheTTL: CACHE_TTL.DIRECTIONS }
         );
 
@@ -127,17 +130,18 @@ export const getPlacePredictions = async (
     }
 ): Promise<PlacePrediction[]> => {
     try {
-        const params: Record<string, unknown> = { input };
+        const params: QueryParams = { input };
         if (options?.sessionToken) params.sessiontoken = options.sessionToken;
         if (options?.location) {
             params.location = options.location;
             params.radius = options.radius ?? 50000;
         }
 
-        const response = await googleMapsClient.get<GooglePlacesAutocompleteResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.placesAutocomplete,
             params,
-            { cacheTTL: CACHE_TTL.PLACES_AUTOCOMPLETE, timeout: 5000 }
+            isLegacyAutocompleteResponse,
+            { cacheTTL: CACHE_TTL.PLACES_AUTOCOMPLETE }
         );
 
         if (response.status !== 'OK') {
@@ -156,15 +160,16 @@ export const getPlaceDetailsForGeocoding = async (
     placeId: string,
     sessionToken?: string
 ): Promise<{ latitude: number; longitude: number; formattedAddress: string }> => {
-    const params: Record<string, unknown> = {
+    const params: QueryParams = {
         place_id: placeId,
         fields: 'geometry,formatted_address',
     };
     if (sessionToken) params.sessiontoken = sessionToken;
 
-    const response = await googleMapsClient.get<GooglePlaceDetailsGeoResponse>(
+    const response = await googleMapsClient.get(
         ENDPOINTS.placeDetails,
         params,
+        isLegacyPlaceDetailsGeoResponse,
         { cacheTTL: CACHE_TTL.PLACE_DETAILS }
     );
 
@@ -185,12 +190,13 @@ export const getPlaceDetails = async (placeId: string): Promise<{
     editorialSummary?: string;
 }> => {
     try {
-        const response = await googleMapsClient.get<GooglePlaceDetailsResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.placeDetails,
             {
                 place_id: placeId,
                 fields: 'formatted_phone_number,opening_hours,editorial_summary',
             },
+            isLegacyPlaceDetailsResponse,
             { cacheTTL: CACHE_TTL.PLACE_DETAILS }
         );
 

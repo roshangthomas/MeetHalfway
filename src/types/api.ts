@@ -1,46 +1,137 @@
+// ---------------------------------------------------------------------------
+// Runtime validation helpers
+// ---------------------------------------------------------------------------
+
+type UnknownRecord = Record<string, unknown>;
+type Guard<T> = (value: unknown) => value is T;
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+const isString = (value: unknown): value is string => typeof value === 'string';
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isArrayOf = <T>(value: unknown, guard: Guard<T>): value is T[] => Array.isArray(value) && value.every(guard);
+const isOptional = <T>(value: unknown, guard: Guard<T>): value is T | undefined =>
+    value === undefined || guard(value);
+const isStringArray = (value: unknown): value is string[] => isArrayOf(value, isString);
+
+// ---------------------------------------------------------------------------
+// Legacy web services (maps.googleapis.com): Geocoding, Directions, Distance Matrix
+// ---------------------------------------------------------------------------
+
+export interface LatLngLiteral {
+    lat: number;
+    lng: number;
+}
+
+export interface TextValue {
+    text: string;
+    value: number;
+}
+
+export interface AddressComponent {
+    long_name: string;
+    short_name: string;
+    types: string[];
+}
+
+export interface GeocodingResult {
+    geometry: { location: LatLngLiteral };
+    formatted_address?: string;
+    address_components?: AddressComponent[];
+}
+
 export interface GoogleGeocodingResponse {
-    results: {
-        geometry: {
-            location: {
-                lat: number;
-                lng: number;
-            };
-        };
-    }[];
     status: string;
+    results: GeocodingResult[];
+}
+
+export interface DirectionsStep {
+    distance: { value: number };
+    duration: { value: number };
+    start_location: LatLngLiteral;
+    end_location: LatLngLiteral;
+}
+
+export interface DirectionsLeg {
+    distance: TextValue;
+    duration: TextValue;
+    steps: DirectionsStep[];
+}
+
+export interface DirectionsRoute {
+    legs: DirectionsLeg[];
+    overview_polyline?: { points: string };
 }
 
 export interface GoogleDirectionsResponse {
-    routes: {
-        legs: {
-            distance: {
-                text: string;
-                value: number; // distance in meters
-            };
-            duration: {
-                text: string;
-                value: number; // duration in seconds
-            };
-            steps: {
-                distance: {
-                    value: number; // distance in meters
-                };
-                duration: {
-                    value: number; // duration in seconds
-                };
-                start_location: {
-                    lat: number;
-                    lng: number;
-                };
-                end_location: {
-                    lat: number;
-                    lng: number;
-                };
-            }[];
-        }[];
-    }[];
     status: string;
+    routes: DirectionsRoute[];
 }
+
+export interface DistanceMatrixElement {
+    status: string;
+    duration?: TextValue;
+    distance?: TextValue;
+}
+
+export interface DistanceMatrixResponse {
+    status: string;
+    rows: { elements: DistanceMatrixElement[] }[];
+}
+
+const isLatLng = (value: unknown): value is LatLngLiteral =>
+    isRecord(value) && isNumber(value.lat) && isNumber(value.lng);
+const isTextValue = (value: unknown): value is TextValue =>
+    isRecord(value) && isString(value.text) && isNumber(value.value);
+const hasNumericValue = (value: unknown): value is { value: number } => isRecord(value) && isNumber(value.value);
+const hasStatus = (value: unknown): value is UnknownRecord & { status: string } =>
+    isRecord(value) && isString(value.status);
+
+const isAddressComponent = (value: unknown): value is AddressComponent =>
+    isRecord(value) && isString(value.long_name) && isString(value.short_name) && isStringArray(value.types);
+
+const isGeocodingResult = (value: unknown): value is GeocodingResult =>
+    isRecord(value) &&
+    isRecord(value.geometry) &&
+    isLatLng(value.geometry.location) &&
+    isOptional(value.formatted_address, isString) &&
+    isOptional(value.address_components, (v): v is AddressComponent[] => isArrayOf(v, isAddressComponent));
+
+export const isGeocodingResponse = (value: unknown): value is GoogleGeocodingResponse =>
+    hasStatus(value) && isArrayOf(value.results, isGeocodingResult);
+
+const isDirectionsStep = (value: unknown): value is DirectionsStep =>
+    isRecord(value) &&
+    hasNumericValue(value.distance) &&
+    hasNumericValue(value.duration) &&
+    isLatLng(value.start_location) &&
+    isLatLng(value.end_location);
+
+const isDirectionsLeg = (value: unknown): value is DirectionsLeg =>
+    isRecord(value) && isTextValue(value.distance) && isTextValue(value.duration) && isArrayOf(value.steps, isDirectionsStep);
+
+const isDirectionsRoute = (value: unknown): value is DirectionsRoute =>
+    isRecord(value) &&
+    isArrayOf(value.legs, isDirectionsLeg) &&
+    isOptional(value.overview_polyline, (v): v is { points: string } => isRecord(v) && isString(v.points));
+
+export const isDirectionsResponse = (value: unknown): value is GoogleDirectionsResponse =>
+    hasStatus(value) && isArrayOf(value.routes, isDirectionsRoute);
+
+const isDistanceMatrixElement = (value: unknown): value is DistanceMatrixElement =>
+    isRecord(value) &&
+    isString(value.status) &&
+    isOptional(value.duration, isTextValue) &&
+    isOptional(value.distance, isTextValue);
+
+export const isDistanceMatrixResponse = (value: unknown): value is DistanceMatrixResponse =>
+    hasStatus(value) &&
+    isArrayOf(value.rows, (row): row is { elements: DistanceMatrixElement[] } =>
+        isRecord(row) && isArrayOf(row.elements, isDistanceMatrixElement));
+
+// ---------------------------------------------------------------------------
+// Legacy Places web service (being replaced by Places API (New))
+// ---------------------------------------------------------------------------
 
 export interface GooglePlacesResponse {
     results: GooglePlaceResult[];
@@ -53,10 +144,7 @@ export interface GooglePlaceResult {
     rating?: number;
     vicinity?: string;
     geometry: {
-        location: {
-            lat: number;
-            lng: number;
-        };
+        location: LatLngLiteral;
     };
     photos?: {
         photo_reference: string;
@@ -91,14 +179,37 @@ export interface GooglePlaceDetailsResponse {
 
 export interface GooglePlaceDetailsGeoResponse {
     result: {
-        geometry: { location: { lat: number; lng: number } };
+        geometry: { location: LatLngLiteral };
         formatted_address: string;
     };
     status: string;
 }
 
+const isLegacyPlaceResult = (value: unknown): value is GooglePlaceResult =>
+    isRecord(value) &&
+    isString(value.place_id) &&
+    isString(value.name) &&
+    isRecord(value.geometry) &&
+    isLatLng(value.geometry.location);
+
+export const isLegacyPlacesResponse = (value: unknown): value is GooglePlacesResponse =>
+    hasStatus(value) && isArrayOf(value.results, isLegacyPlaceResult);
+
+export const isLegacyAutocompleteResponse = (value: unknown): value is GooglePlacesAutocompleteResponse =>
+    hasStatus(value) &&
+    isArrayOf(value.predictions, (p): p is PlacePrediction => isRecord(p) && isString(p.description) && isString(p.place_id));
+
+export const isLegacyPlaceDetailsResponse = (value: unknown): value is GooglePlaceDetailsResponse =>
+    hasStatus(value) && isRecord(value.result);
+
+export const isLegacyPlaceDetailsGeoResponse = (value: unknown): value is GooglePlaceDetailsGeoResponse =>
+    hasStatus(value) &&
+    isRecord(value.result) &&
+    isRecord(value.result.geometry) &&
+    isLatLng(value.result.geometry.location) &&
+    isString(value.result.formatted_address);
+
 export interface TravelInfo {
     distance: string;
     duration: string;
 }
-

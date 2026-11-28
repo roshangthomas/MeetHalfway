@@ -4,10 +4,10 @@ import { ERROR_MESSAGES, SEARCH_RADIUS, MAX_RESULTS } from '../constants';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-    GoogleGeocodingResponse,
-    GoogleDirectionsResponse,
-    GooglePlacesResponse,
     GooglePlaceResult,
+    isDirectionsResponse,
+    isGeocodingResponse,
+    isLegacyPlacesResponse,
 } from '../types/api';
 import { logger, isKnownErrorMessage, buildPhotoUrl } from '../utils';
 import { googleMapsClient, ENDPOINTS, CACHE_TTL } from '../api/client';
@@ -152,9 +152,10 @@ export const getCurrentLocation = async (
 
 export const geocodeAddress = async (address: string): Promise<LocationType> => {
     try {
-        const response = await googleMapsClient.get<GoogleGeocodingResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.geocode,
             { address },
+            isGeocodingResponse,
             { cacheTTL: CACHE_TTL.GEOCODE }
         );
 
@@ -203,12 +204,13 @@ export const calculateRoadMidpoint = async (
 
     const [locationA, locationB] = locations;
     try {
-        const response = await googleMapsClient.get<GoogleDirectionsResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.directions,
             {
                 origin: `${locationA.latitude},${locationA.longitude}`,
                 destination: `${locationB.latitude},${locationB.longitude}`,
             },
+            isDirectionsResponse,
             { cacheTTL: CACHE_TTL.DIRECTIONS }
         );
 
@@ -261,13 +263,14 @@ const searchNearbyVenues = async (
     types: string
 ): Promise<GooglePlaceResult[]> => {
     try {
-        const response = await googleMapsClient.get<GooglePlacesResponse>(
+        const response = await googleMapsClient.get(
             ENDPOINTS.placesNearby,
             {
                 location: `${location.latitude},${location.longitude}`,
                 radius,
                 type: types,
             },
+            isLegacyPlacesResponse,
             { cacheTTL: CACHE_TTL.PLACES_NEARBY }
         );
 
@@ -301,13 +304,14 @@ export const findOptimalMeetingPlaces = async (
 
         for (const category of categories) {
             try {
-                const response = await googleMapsClient.get<GooglePlacesResponse>(
+                const response = await googleMapsClient.get(
                     ENDPOINTS.placesNearby,
                     {
                         location: `${midpoint.latitude},${midpoint.longitude}`,
                         radius: SEARCH_RADIUS.DEFAULT,
                         type: category,
                     },
+                    isLegacyPlacesResponse,
                     { cacheTTL: CACHE_TTL.PLACES_NEARBY }
                 );
 

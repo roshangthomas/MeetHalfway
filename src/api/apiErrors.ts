@@ -122,6 +122,13 @@ export function appErrorFromFailure(error: unknown): AppError {
     return createAppError('UNKNOWN', error);
 }
 
+/** Throws a CANCELLED AppError when the signal has been aborted. */
+export function throwIfAborted(signal?: AbortSignal): void {
+    if (signal?.aborted) {
+        throw createAppError('CANCELLED');
+    }
+}
+
 /**
  * Failures that must abort the whole operation instead of degrading (cancellation, a
  * rejected key, exhausted quota): retrying with other inputs cannot succeed.
