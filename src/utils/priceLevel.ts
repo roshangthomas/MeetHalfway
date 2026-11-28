@@ -6,21 +6,6 @@ export function renderPriceLevelText(priceLevel: number | undefined): string {
     return '$'.repeat(level);
 }
 
-export function getPriceLevelDisplay(priceLevel: number | undefined): {
-    filled: string;
-    unfilled: string;
-} {
-    if (!priceLevel || priceLevel <= 0) {
-        return { filled: '', unfilled: '' };
-    }
-
-    const level = Math.min(priceLevel, MAX_PRICE_LEVEL);
-    return {
-        filled: '$'.repeat(level),
-        unfilled: '$'.repeat(MAX_PRICE_LEVEL - level),
-    };
-}
-
 export function getPriceLevelDescription(priceLevel: number | undefined): string {
     if (!priceLevel || priceLevel <= 0) return 'Unknown';
 

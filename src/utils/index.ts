@@ -12,7 +12,6 @@ export {
 } from './errors';
 export {
     renderPriceLevelText,
-    getPriceLevelDisplay,
     getPriceLevelDescription,
 } from './priceLevel';
 export {
@@ -31,6 +30,5 @@ export {
 export { generateSessionToken } from './sessionToken';
 export { buildPhotoUrl } from './photos';
 export { resolveLocation } from './geocoding';
-export { createRegionFromLocation } from './mapRegion';
 export { haversineDistance } from './geo';
 export { hapticLight, hapticMedium, hapticSuccess, hapticSelection } from './haptics';
