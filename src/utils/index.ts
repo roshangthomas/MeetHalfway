@@ -10,10 +10,7 @@ export {
     type AppErrorCode,
     isKnownErrorMessage,
 } from './errors';
-export {
-    renderPriceLevelText,
-    getPriceLevelDescription,
-} from './priceLevel';
+export { renderPriceLevelText, priceLevelFromApi } from './priceLevel';
 export {
     convertTimeToMinutes,
     getGoogleDayIndex,

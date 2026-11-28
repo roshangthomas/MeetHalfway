@@ -330,7 +330,7 @@ export const findOptimalMeetingPlaces = async (
                         ? buildPhotoUrl(place.photos[0].photo_reference)
                         : undefined,
                     totalRatings: place.user_ratings_total || 0,
-                    priceLevel: place.price_level || 0,
+                    priceLevel: place.price_level,
                     types: place.types || [],
                 }));
 
