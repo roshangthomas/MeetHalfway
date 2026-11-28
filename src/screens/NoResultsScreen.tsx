@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-na
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 type NoResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'NoResults'>;
 
@@ -14,6 +15,7 @@ export const NoResultsScreen = ({ navigation, route }: NoResultsScreenProps) => 
     };
 
     return (
+        <ErrorBoundary>
         <SafeAreaView style={styles.container}>
             <View style={styles.content}>
                 <Text style={styles.title}>No Results Found</Text>
@@ -29,6 +31,7 @@ export const NoResultsScreen = ({ navigation, route }: NoResultsScreenProps) => 
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
+        </ErrorBoundary>
     );
 };
 

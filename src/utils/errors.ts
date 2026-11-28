@@ -33,6 +33,7 @@ export function createApiError(message: string, code?: string, details?: unknown
 
 export function handleAxiosError(error: unknown): string {
     if (isAxiosError(error)) {
+        // Handle Google API status codes
         if (error.response?.data?.status) {
             switch (error.response.data.status) {
                 case 'OVER_QUERY_LIMIT':
@@ -44,6 +45,26 @@ export function handleAxiosError(error: unknown): string {
             }
         }
 
+        // Handle HTTP status codes
+        const httpStatus = error.response?.status;
+        if (httpStatus) {
+            if (httpStatus === 408) {
+                return ERROR_MESSAGES.NETWORK_ERROR;
+            }
+            if (httpStatus === 429) {
+                return ERROR_MESSAGES.API_QUOTA_EXCEEDED;
+            }
+            if (httpStatus >= 500) {
+                return ERROR_MESSAGES.SERVER_ERROR;
+            }
+        }
+
+        // Handle timeout errors
+        if (error.code === 'ECONNABORTED') {
+            return ERROR_MESSAGES.NETWORK_ERROR;
+        }
+
+        // Handle network errors (no response received)
         if (!error.response && error.request) {
             return ERROR_MESSAGES.NETWORK_ERROR;
         }

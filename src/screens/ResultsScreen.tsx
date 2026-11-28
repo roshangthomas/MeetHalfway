@@ -6,9 +6,10 @@ import { styles } from '../styles/Results.styles';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { COLORS } from '../constants';
 import { Ionicons, FontAwesome, AntDesign } from '@expo/vector-icons';
-import { hapticSelection } from '../utils';
+import { hapticSelection, logger } from '../utils';
 import { FilterModal, FilterOptions } from '../components/FilterModal';
 import { SortModal } from '../components/SortModal';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import * as Font from 'expo-font';
 
 type ResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'Results'>;
@@ -32,7 +33,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation 
                 ...AntDesign.font
             });
         }
-        loadFonts();
+        loadFonts().catch(err => logger.warn('Font loading failed:', err));
     }, []);
 
     const sortedAndFilteredRestaurants = useMemo(() => {
@@ -106,6 +107,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation 
     const hasActiveFilters = activeFilterCount > 0;
 
     return (
+        <ErrorBoundary>
         <SafeAreaView style={styles.container}>
             <View style={styles.content}>
                 <View style={styles.filterSortBar}>
@@ -239,5 +241,6 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation 
                 currentSortOption={sortOption}
             />
         </SafeAreaView>
+        </ErrorBoundary>
     );
 };

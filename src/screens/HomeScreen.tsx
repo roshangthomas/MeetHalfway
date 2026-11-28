@@ -18,6 +18,8 @@ import { OfflineNotice } from '../components/OfflineNotice';
 import {
     getCurrentLocation,
     getLastKnownLocation,
+    getLocationFromCache,
+    saveLocationToCache,
     calculateMidpoint,
     calculateRoadMidpoint,
     findOptimalMeetingPlaces,
@@ -47,6 +49,7 @@ interface ParticipantEntry {
 const STORAGE_KEYS = {
     TRAVEL_MODE: '@meethalfway/travelMode',
     CATEGORIES: '@meethalfway/categories',
+    LAST_LOCATION: '@meethalfway/lastLocation',
 } as const;
 
 if (Platform.OS === 'android') {
@@ -169,23 +172,52 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                 throw new Error(ERROR_MESSAGES.LOCATION_PERMISSION_DENIED);
             }
 
-            const cachedLocation = await getLastKnownLocation();
-            if (cachedLocation) {
-                setUserLocation(cachedLocation);
+            let quickLocation: Location | null = null;
+
+            // Tier 1: OS-level cached location (instant)
+            quickLocation = await getLastKnownLocation();
+            if (quickLocation) {
+                logger.info('Startup: using OS cached location');
+            }
+
+            // Tier 2: AsyncStorage persisted location (fast)
+            if (!quickLocation) {
+                quickLocation = await getLocationFromCache();
+                if (quickLocation) {
+                    logger.info('Startup: using AsyncStorage cached location');
+                }
+            }
+
+            // Tier 3: Fresh GPS with low accuracy + 5s timeout (quick fix)
+            if (!quickLocation) {
+                try {
+                    quickLocation = await getCurrentLocation(status, false, 5000);
+                    logger.info('Startup: using fresh low-timeout GPS location');
+                } catch {
+                    logger.warn('Startup: quick GPS fix failed');
+                }
+            }
+
+            if (quickLocation) {
+                // Show cached/quick location immediately
+                setUserLocation(quickLocation);
                 setLocationLoading(false);
                 setError(null);
 
+                // Background refresh: balanced accuracy, default timeout
                 getCurrentLocation(status, false).then((freshLocation) => {
                     setUserLocation(freshLocation);
+                    saveLocationToCache(freshLocation).catch(() => {});
                 }).catch((err) => {
                     logger.warn('Background location refresh failed:', err);
                 });
-                return;
+            } else {
+                // No cached location at all — wait for fresh GPS (default timeout)
+                const freshLocation = await getCurrentLocation(status, false);
+                setUserLocation(freshLocation);
+                saveLocationToCache(freshLocation).catch(() => {});
+                setError(null);
             }
-
-            const location = await getCurrentLocation(status, false);
-            setUserLocation(location);
-            setError(null);
         } catch (err) {
             logger.error('Failed to get user location:', err);
             if (err instanceof Error && err.message === ERROR_MESSAGES.LOCATION_PERMISSION_DENIED) {
@@ -384,7 +416,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
     return (
         <ErrorBoundary>
             <SafeAreaView style={styles.container}>
-                <LoadingOverlay visible={loading} />
+                <LoadingOverlay
+                    visible={loading}
+                    onTimeout={() => {
+                        setLoading(false);
+                        setError(ERROR_MESSAGES.NETWORK_ERROR);
+                    }}
+                />
                 <OfflineNotice />
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

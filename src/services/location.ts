@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import { Location as LocationType, PlaceCategory, Restaurant, TravelMode } from '../types';
 import { ERROR_MESSAGES, SEARCH_RADIUS, MAX_RESULTS } from '../constants';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     GoogleGeocodingResponse,
     GoogleDirectionsResponse,
@@ -42,6 +43,7 @@ export const checkPreciseLocationPermission = async (): Promise<LocationPermissi
             }
         } catch (error) {
             logger.error('Error checking precise location permission:', error);
+            return 'limited';
         }
     }
 
@@ -64,9 +66,40 @@ export const getLastKnownLocation = async (): Promise<LocationType | null> => {
     }
 };
 
+const LOCATION_CACHE_KEY = '@meethalfway/lastLocation';
+const LOCATION_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+export const saveLocationToCache = async (location: LocationType): Promise<void> => {
+    try {
+        await AsyncStorage.setItem(
+            LOCATION_CACHE_KEY,
+            JSON.stringify({ ...location, timestamp: Date.now() })
+        );
+    } catch (error) {
+        logger.warn('Failed to save location to cache:', error);
+    }
+};
+
+export const getLocationFromCache = async (): Promise<LocationType | null> => {
+    try {
+        const raw = await AsyncStorage.getItem(LOCATION_CACHE_KEY);
+        if (!raw) return null;
+
+        const cached = JSON.parse(raw) as { latitude: number; longitude: number; timestamp: number };
+        if (Date.now() - cached.timestamp > LOCATION_CACHE_MAX_AGE_MS) {
+            return null;
+        }
+        return { latitude: cached.latitude, longitude: cached.longitude };
+    } catch (error) {
+        logger.warn('Failed to read location from cache:', error);
+        return null;
+    }
+};
+
 export const getCurrentLocation = async (
     preCheckedPermission?: LocationPermissionStatus,
-    preferCached: boolean = false
+    preferCached: boolean = false,
+    timeoutMs: number = 10000
 ): Promise<LocationType> => {
     const permissionStatus = preCheckedPermission ?? await checkPreciseLocationPermission();
 
@@ -83,24 +116,35 @@ export const getCurrentLocation = async (
             }
         }
 
-        let location;
+        const accuracy = permissionStatus === 'limited' && Platform.OS === 'android'
+            ? Location.Accuracy.Low
+            : Location.Accuracy.Balanced;
 
         if (permissionStatus === 'limited' && Platform.OS === 'android') {
-            location = await Location.getCurrentPositionAsync({
-                accuracy: Location.Accuracy.Low
-            });
             logger.warn(ERROR_MESSAGES.LOCATION_PRECISION_LIMITED);
-        } else {
-            location = await Location.getCurrentPositionAsync({
-                accuracy: Location.Accuracy.Balanced
-            });
         }
 
-        return {
+        const timeoutPromise = new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error(ERROR_MESSAGES.LOCATION_TIMEOUT)), timeoutMs);
+        });
+
+        const location = await Promise.race([
+            Location.getCurrentPositionAsync({ accuracy }),
+            timeoutPromise,
+        ]);
+
+        const result: LocationType = {
             latitude: location.coords.latitude,
             longitude: location.coords.longitude,
         };
+
+        saveLocationToCache(result).catch(() => {});
+
+        return result;
     } catch (error) {
+        if (error instanceof Error && error.message === ERROR_MESSAGES.LOCATION_TIMEOUT) {
+            throw error;
+        }
         logger.error('Error getting current location:', error);
         throw new Error(ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE);
     }

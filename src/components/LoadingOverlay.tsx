@@ -1,14 +1,18 @@
-import React, { useRef, useEffect } from 'react';
-import { StyleSheet, View, Text, Dimensions, Platform, Animated } from 'react-native';
+import React, { useRef, useEffect, useState } from 'react';
+import { StyleSheet, View, Text, Dimensions, Platform, Animated, TouchableOpacity } from 'react-native';
 import LottieView from 'lottie-react-native';
-import { COLORS, SPACING, FONT_SIZES } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
+
+const TIMEOUT_MS = 30000;
 
 interface LoadingOverlayProps {
     visible: boolean;
+    onTimeout?: () => void;
 }
 
-export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ visible }) => {
+export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ visible, onTimeout }) => {
     const opacity = useRef(new Animated.Value(0)).current;
+    const [hasTimedOut, setHasTimedOut] = useState(false);
 
     useEffect(() => {
         Animated.timing(opacity, {
@@ -17,6 +21,19 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ visible }) => {
             useNativeDriver: true,
         }).start();
     }, [visible, opacity]);
+
+    useEffect(() => {
+        if (!visible) {
+            setHasTimedOut(false);
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            setHasTimedOut(true);
+        }, TIMEOUT_MS);
+
+        return () => clearTimeout(timer);
+    }, [visible]);
 
     return (
         <Animated.View
@@ -29,7 +46,19 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ visible }) => {
                 loop
                 style={styles.animation}
             />
-            <Text style={styles.text}>Sit tight, finding some recs</Text>
+            <Text style={styles.text}>
+                {hasTimedOut ? 'Taking longer than expected...' : 'Sit tight, finding some recs'}
+            </Text>
+            {hasTimedOut && onTimeout && (
+                <TouchableOpacity
+                    style={styles.cancelButton}
+                    onPress={onTimeout}
+                    accessibilityLabel="Cancel search"
+                    accessibilityRole="button"
+                >
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+            )}
         </Animated.View>
     );
 };
@@ -55,6 +84,18 @@ const styles = StyleSheet.create({
         marginTop: SPACING.LARGE,
         fontSize: FONT_SIZES.XL,
         color: COLORS.TEXT,
+        fontWeight: '600',
+    },
+    cancelButton: {
+        marginTop: SPACING.LARGE,
+        paddingVertical: SPACING.MEDIUM,
+        paddingHorizontal: SPACING.XL,
+        backgroundColor: COLORS.PRIMARY,
+        borderRadius: BORDER_RADIUS.MEDIUM,
+    },
+    cancelButtonText: {
+        color: COLORS.SURFACE,
+        fontSize: FONT_SIZES.LARGE,
         fontWeight: '600',
     },
 });

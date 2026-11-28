@@ -1,7 +1,6 @@
-import axios, { AxiosInstance, AxiosError } from 'axios';
+import axios, { AxiosInstance } from 'axios';
 import { GOOGLE_MAPS_API_KEY } from '@env';
-import { ERROR_MESSAGES } from '../constants';
-import { logger, isAxiosError } from '../utils';
+import { logger, handleAxiosError } from '../utils';
 
 interface CacheEntry<T = unknown> {
     data: T;
@@ -44,26 +43,8 @@ class GoogleMapsApiClient {
                 return response;
             },
             (error: unknown) => {
-                if (isAxiosError(error)) {
-                    const axiosError = error as AxiosError<{ status?: string }>;
-                    if (axiosError.response?.data?.status) {
-                        const status = axiosError.response.data.status;
-                        switch (status) {
-                            case 'OVER_QUERY_LIMIT':
-                                throw new Error(ERROR_MESSAGES.API_QUOTA_EXCEEDED);
-                            case 'REQUEST_DENIED':
-                                throw new Error(ERROR_MESSAGES.API_KEY_INVALID);
-                            case 'INVALID_REQUEST':
-                                throw new Error(ERROR_MESSAGES.GEOCODING_FAILED);
-                        }
-                    }
-
-                    if (!axiosError.response && axiosError.request) {
-                        throw new Error(ERROR_MESSAGES.NETWORK_ERROR);
-                    }
-                }
-
-                throw error;
+                const message = handleAxiosError(error);
+                throw new Error(message);
             }
         );
     }

@@ -12,8 +12,10 @@ export const ERROR_MESSAGES = {
     API_KEY_INVALID: 'API key is invalid or expired. Please check your configuration.',
     API_QUOTA_EXCEEDED: 'API request limit exceeded. Please try again later.',
     NETWORK_ERROR: 'Network error. Please check your internet connection and try again.',
+    SERVER_ERROR: 'The server encountered an error. Please try again later.',
     DIRECTIONS_FAILED: 'Failed to calculate directions. Please try a different location or travel mode.',
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
+    LOCATION_TIMEOUT: 'Location request timed out. Using last known location.',
 } as const;
 
 export const INFO_MESSAGES = {

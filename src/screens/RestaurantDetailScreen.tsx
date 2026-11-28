@@ -30,6 +30,7 @@ import {
 } from '../utils';
 import { RatingDisplay } from '../components/RatingDisplay';
 import { ImageCarousel } from '../components/ImageCarousel';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -251,6 +252,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
     };
 
     return (
+        <ErrorBoundary>
         <SafeAreaView style={styles.container}>
             <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
                 <View>
@@ -380,6 +382,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                 )}
             </View>
         </SafeAreaView>
+        </ErrorBoundary>
     );
 };
 
