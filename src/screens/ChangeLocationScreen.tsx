@@ -3,11 +3,12 @@ import {
     View,
     Text,
     TouchableOpacity,
-    SafeAreaView,
     ScrollView,
     Platform,
     KeyboardAvoidingView,
 } from 'react-native';
+import type { ScrollViewInstance, ViewInstance } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { LoadingOverlay } from '../components/LoadingOverlay';
@@ -16,7 +17,7 @@ import {
 } from '../services/location';
 import { Location, RootStackParamList } from '../types';
 import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, COLORS } from '../constants';
+import { ERROR_MESSAGES, COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ExpoLocation from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,8 +42,8 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
         openSettings,
     } = useLocationPermission();
 
-    const scrollViewRef = useRef<ScrollView>(null);
-    const locationInputRef = useRef<View>(null);
+    const scrollViewRef = useRef<ScrollViewInstance>(null);
+    const locationInputRef = useRef<ViewInstance>(null);
 
     useEffect(() => {
         if (route.params?.permissionDenied) {
@@ -84,7 +85,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
             const location = await getCurrentLocation();
             setError(null);
 
-            navigation.navigate('Home', {
+            navigation.popTo('Home', {
                 newLocation: location,
                 newAddress: "Current Location"
             });
@@ -113,7 +114,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
             const geocodedLocation = await resolveLocation(userAddress, userPlaceId, userSessionToken);
             setUserSessionToken(null); // the lookup ended this autocomplete session
 
-            navigation.navigate('Home', {
+            navigation.popTo('Home', {
                 newLocation: geocodedLocation,
                 newAddress: userAddress
             });
@@ -128,7 +129,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     const handlePreciseLocationPrompt = () => {
         promptForPreciseLocation((location) => {
-            navigation.navigate('Home', {
+            navigation.popTo('Home', {
                 newLocation: location,
                 newAddress: "Current Location"
             });
@@ -137,7 +138,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     return (
         <ErrorBoundary>
-            <SafeAreaView style={styles.container}>
+            <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
                 <LoadingOverlay visible={loading} />
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

@@ -34,10 +34,10 @@ beforeEach(() => {
 describe('useMeetingSearch', () => {
     it('should report searching until the search settles and return its result', async () => {
         const pending = deferSearches();
-        const { result } = renderHook(() => useMeetingSearch());
+        const { result } = await renderHook(() => useMeetingSearch());
 
         let outcome: Promise<MeetingSearchResult | null> | undefined;
-        act(() => {
+        await act(async () => {
             outcome = result.current.search(INPUT);
         });
         expect(result.current.isSearching).toBe(true);
@@ -50,14 +50,14 @@ describe('useMeetingSearch', () => {
 
     it('should abort a search that a newer search replaces and drop its late result', async () => {
         const pending = deferSearches();
-        const { result } = renderHook(() => useMeetingSearch());
+        const { result } = await renderHook(() => useMeetingSearch());
 
         let first: Promise<MeetingSearchResult | null> | undefined;
         let second: Promise<MeetingSearchResult | null> | undefined;
-        act(() => {
+        await act(async () => {
             first = result.current.search(INPUT);
         });
-        act(() => {
+        await act(async () => {
             second = result.current.search(INPUT);
         });
         expect(pending[0].signal?.aborted).toBe(true);
@@ -73,13 +73,13 @@ describe('useMeetingSearch', () => {
 
     it('should abort on cancel, stop searching immediately and drop the late result', async () => {
         const pending = deferSearches();
-        const { result } = renderHook(() => useMeetingSearch());
+        const { result } = await renderHook(() => useMeetingSearch());
 
         let outcome: Promise<MeetingSearchResult | null> | undefined;
-        act(() => {
+        await act(async () => {
             outcome = result.current.search(INPUT);
         });
-        act(() => result.current.cancel());
+        await act(async () => result.current.cancel());
 
         expect(pending[0].signal?.aborted).toBe(true);
         expect(result.current.isSearching).toBe(false);
@@ -87,14 +87,14 @@ describe('useMeetingSearch', () => {
         await expect(outcome).resolves.toBeNull();
     });
 
-    it('should abort the in-flight search on unmount', () => {
+    it('should abort the in-flight search on unmount', async () => {
         const pending = deferSearches();
-        const { result, unmount } = renderHook(() => useMeetingSearch());
+        const { result, unmount } = await renderHook(() => useMeetingSearch());
 
-        act(() => {
+        await act(async () => {
             void result.current.search(INPUT);
         });
-        unmount();
+        await unmount();
 
         expect(pending[0].signal?.aborted).toBe(true);
     });
@@ -105,7 +105,7 @@ describe('useMeetingSearch', () => {
             return empty('done');
         });
         const onProgress = jest.fn();
-        const { result } = renderHook(() => useMeetingSearch());
+        const { result } = await renderHook(() => useMeetingSearch());
 
         await act(async () => {
             await result.current.search(INPUT, onProgress);

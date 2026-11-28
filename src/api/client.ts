@@ -1,5 +1,5 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
-import { GOOGLE_MAPS_API_KEY } from '@env';
+import { AxiosInstance, AxiosResponse, create, isAxiosError } from 'axios';
+import { GOOGLE_MAPS_API_KEY } from '../config/env';
 
 import { logger } from '../utils/logger';
 import { AppError } from '../utils/errors';
@@ -44,10 +44,10 @@ const REQUEST_TIMEOUT_MS = 15000;
 const DEFAULT_CACHE_TTL = 5 * 60 * 1000;
 
 export const createLegacyHttp = (apiKey: string): AxiosInstance =>
-    axios.create({ baseURL: LEGACY_BASE_URL, timeout: REQUEST_TIMEOUT_MS, params: { key: apiKey } });
+    create({ baseURL: LEGACY_BASE_URL, timeout: REQUEST_TIMEOUT_MS, params: { key: apiKey } });
 
 export const createPlacesHttp = (apiKey: string): AxiosInstance =>
-    axios.create({
+    create({
         baseURL: PLACES_BASE_URL,
         timeout: REQUEST_TIMEOUT_MS,
         headers: { 'X-Goog-Api-Key': apiKey, 'Content-Type': 'application/json' },
@@ -69,7 +69,7 @@ const logFailure = (method: string, path: string, appError: AppError, detail: st
 };
 
 const describeTransportFailure = (error: unknown): string | null => {
-    if (!axios.isAxiosError(error) || !error.response) {
+    if (!isAxiosError(error) || !error.response) {
         return null;
     }
     const apiStatus = getApiStatusFromBody(error.response.data);

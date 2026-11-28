@@ -9,6 +9,7 @@ import {
     Platform,
     Keyboard,
 } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { getPlacePredictions } from '../services/autocomplete';
 import { COLORS, MAX_RESULTS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
 import { logger, generateSessionToken } from '../utils';
@@ -35,7 +36,7 @@ export const LocationInput: React.FC<LocationInputProps> = ({
 }) => {
     const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
     const [showPredictions, setShowPredictions] = useState(false);
-    const inputRef = useRef<TextInput>(null);
+    const inputRef = useRef<TextInputInstance>(null);
     const selectionMadeRef = useRef(false);
     const sessionTokenRef = useRef(generateSessionToken());
 

@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { isCancel } from 'axios';
 import { ERROR_MESSAGES } from '../constants/messages';
 
 export type AppErrorCode =
@@ -56,7 +56,7 @@ export function isCancellation(error: unknown): boolean {
     if (isAppError(error)) {
         return error.code === 'CANCELLED';
     }
-    if (axios.isCancel(error)) {
+    if (isCancel(error)) {
         return true;
     }
     return error instanceof Error && error.name === 'AbortError';

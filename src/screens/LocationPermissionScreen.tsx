@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   ScrollView,
   Platform,
   Linking,
@@ -14,13 +13,15 @@ import {
   KeyboardAvoidingView,
   Dimensions
 } from 'react-native';
+import type { ScrollViewInstance, ViewInstance } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { styles } from '../styles/App.styles';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { LoadingOverlay } from '../components/LoadingOverlay';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList, Location as LocationType } from '../types';
-import { ERROR_MESSAGES, COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
+import { ERROR_MESSAGES, COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { Ionicons } from '@expo/vector-icons';
 import { logger } from '../utils';
 import { resolveLocation } from '../services/geocoding';
@@ -35,8 +36,8 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
   const [error, setError] = useState<string | null>(null);
   const [settingsOpened, setSettingsOpened] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const scrollViewRef = useRef<ScrollView>(null);
-  const inputContainerRef = useRef<View>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
+  const inputContainerRef = useRef<ViewInstance>(null);
 
   useEffect(() => {
     if (settingsOpened) {
@@ -190,7 +191,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
 
   return (
     <ErrorBoundary>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
         <LoadingOverlay visible={loading} />
         <KeyboardAvoidingView
           style={{ flex: 1 }}

@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { isAxiosError } from 'axios';
 import { ERROR_MESSAGES } from '../constants/messages';
 import { AppError, AppErrorCode, isAppError, isCancellation } from '../utils/errors';
 
@@ -110,7 +110,7 @@ export function appErrorFromFailure(error: unknown): AppError {
     if (isCancellation(error)) {
         return createAppError('CANCELLED');
     }
-    if (axios.isAxiosError(error)) {
+    if (isAxiosError(error)) {
         if (error.response) {
             return createAppError(codeFromResponse(error.response.status, error.response.data));
         }

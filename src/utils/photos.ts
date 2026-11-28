@@ -1,4 +1,4 @@
-import { GOOGLE_MAPS_API_KEY } from '@env';
+import { GOOGLE_MAPS_API_KEY } from '../config/env';
 
 const PLACES_MEDIA_BASE_URL = 'https://places.googleapis.com/v1';
 const DEFAULT_PHOTO_WIDTH_PX = 800;

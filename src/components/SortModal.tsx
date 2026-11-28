@@ -5,12 +5,12 @@ import {
     Modal,
     StyleSheet,
     TouchableOpacity,
-    SafeAreaView,
     Platform,
     TouchableWithoutFeedback
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontAwesome } from '@expo/vector-icons';
-import { COLORS, SPACING, FONT_SIZES } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, SHEET_SAFE_AREA_EDGES } from '../constants';
 import { SortOption } from '../types';
 import { hapticSelection } from '../utils';
 
@@ -43,9 +43,9 @@ export const SortModal: React.FC<SortModalProps> = ({
             onRequestClose={onClose}
         >
             <TouchableWithoutFeedback onPress={onClose}>
-                <SafeAreaView style={styles.modalContainer}>
+                <View style={styles.modalContainer}>
                     <TouchableWithoutFeedback onPress={(e) => e.stopPropagation()}>
-                        <View style={styles.modalContent}>
+                        <SafeAreaView edges={SHEET_SAFE_AREA_EDGES} style={styles.modalContent}>
                             <View style={styles.modalHeader}>
                                 <Text style={styles.modalTitle}>Sort By</Text>
                                 <TouchableOpacity onPress={onClose} style={styles.closeButton}>
@@ -74,9 +74,9 @@ export const SortModal: React.FC<SortModalProps> = ({
                                     </TouchableOpacity>
                                 ))}
                             </View>
-                        </View>
+                        </SafeAreaView>
                     </TouchableWithoutFeedback>
-                </SafeAreaView>
+                </View>
             </TouchableWithoutFeedback>
         </Modal>
     );

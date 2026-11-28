@@ -1,4 +1,3 @@
-import { inspect } from 'util';
 import { AxiosAdapter, AxiosError, AxiosResponse, CanceledError, InternalAxiosRequestConfig } from 'axios';
 import { AppError } from '../../utils/errors';
 import { logger } from '../../utils/logger';
@@ -238,11 +237,20 @@ describe('placesClient', () => {
 });
 
 describe('client logging', () => {
+    /** Every string reachable from the logged arguments (cycle-safe), so a logged raw error is caught. */
+    const collectStrings = (value: unknown, seen = new WeakSet<object>()): string[] => {
+        if (typeof value === 'string') return [value];
+        if (typeof value !== 'object' || value === null || seen.has(value)) return [];
+        seen.add(value);
+        const own = Object.getOwnPropertyNames(value).map((key) => Reflect.get(value, key));
+        return own.flatMap((child) => collectStrings(child, seen));
+    };
+
     const loggedText = (spies: jest.SpyInstance[]): string =>
         spies
             .flatMap((spy) => spy.mock.calls)
             .flat()
-            .map((arg: unknown) => (typeof arg === 'string' ? arg : inspect(arg, { depth: 10 })))
+            .flatMap((arg: unknown) => collectStrings(arg))
             .join('\n');
 
     it('should log failures with the endpoint and status but never the API key', async () => {

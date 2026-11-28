@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 
 type NoResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'NoResults'>;
@@ -11,12 +12,12 @@ export const NoResultsScreen = ({ navigation, route }: NoResultsScreenProps) => 
     const { errorMessage } = route.params;
 
     const handleGoBack = () => {
-        navigation.navigate('Home');
+        navigation.popTo('Home');
     };
 
     return (
         <ErrorBoundary>
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
             <View style={styles.content}>
                 <Text style={styles.title}>No Results Found</Text>
                 <Text style={styles.message}>{errorMessage || "No venues found near the midpoint."}</Text>

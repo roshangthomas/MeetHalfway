@@ -7,13 +7,13 @@ describe('FairnessBadge', () => {
         [3, 'Very Fair'],
         [10, 'Somewhat Fair'],
         [25, 'Uneven'],
-    ])('should label a %d-minute difference "%s"', (maxTimeDifference, label) => {
-        render(<FairnessBadge maxTimeDifference={maxTimeDifference} />);
+    ])('should label a %d-minute difference "%s"', async (maxTimeDifference, label) => {
+        await render(<FairnessBadge maxTimeDifference={maxTimeDifference} />);
         expect(screen.getByText(label)).toBeTruthy();
     });
 
-    it('should render nothing when the difference is unknown', () => {
-        const { toJSON } = render(<FairnessBadge maxTimeDifference={null} />);
+    it('should render nothing when the difference is unknown', async () => {
+        const { toJSON } = await render(<FairnessBadge maxTimeDifference={null} />);
         expect(toJSON()).toBeNull();
     });
 });
