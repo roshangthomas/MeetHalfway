@@ -22,6 +22,14 @@ export const INFO_MESSAGES = {
     DETECTING_LOCATION: 'Detecting location...',
     GETTING_LOCATION: 'Getting your location...',
     LOADING_DETAILS: 'Loading details...',
+    PRECISE_LOCATION_TITLE: 'Precise Location Needed',
+    PRECISE_LOCATION_BODY: 'For better accuracy, please enable precise location in your device settings.',
+} as const;
+
+/** Labels for buttons and other actions. */
+export const ACTION_LABELS = {
+    CANCEL: 'Cancel',
+    OPEN_SETTINGS: 'Open Settings',
 } as const;
 
 /** Screen-reader labels for controls that have no visible text of their own. */
