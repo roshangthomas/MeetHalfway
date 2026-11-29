@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: SPACING.XL,
         paddingVertical: SPACING.MEDIUM,
         borderRadius: BORDER_RADIUS.MEDIUM,
-        minWidth: 160,
+        alignSelf: 'stretch',
         alignItems: 'center',
     },
     retryButtonText: {
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
         borderRadius: BORDER_RADIUS.MEDIUM,
         borderWidth: 1,
         borderColor: COLORS.PRIMARY,
-        minWidth: 160,
+        alignSelf: 'stretch',
         alignItems: 'center',
     },
     homeButtonText: {

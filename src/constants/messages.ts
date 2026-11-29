@@ -54,6 +54,19 @@ export const ACTION_LABELS = {
     TRY_AGAIN: 'Try Again',
     ENTER_LOCATION_MANUALLY: 'Enter Location Manually',
     GO_HOME: 'Go to Home',
+    RETURN_TO_SEARCH: 'Return to Search',
+} as const;
+
+export const NO_RESULTS_COPY = {
+    TITLE: 'No Results Found',
+    ERROR_TITLE: "Couldn't Complete the Search",
+    SUGGESTION: 'Please try:',
+    TIPS: [
+        'Selecting different venue categories',
+        'Changing your travel mode',
+        'Searching with different locations',
+    ],
+    TRY_AGAIN_HINT: 'Returns to your search with the same people and settings',
 } as const;
 
 /** Screen-reader labels for controls that have no visible text of their own. */
