@@ -13,6 +13,10 @@ export const ERROR_MESSAGES = {
     API_QUOTA_EXCEEDED: 'API request limit exceeded. Please try again later.',
     NETWORK_ERROR: 'Network error. Please check your internet connection and try again.',
     SERVER_ERROR: 'The server encountered an error. Please try again later.',
+    REQUEST_TIMEOUT: 'The request timed out. Please check your connection and try again.',
+    INVALID_REQUEST: 'The request could not be completed. Please check the locations and try again.',
+    SEARCH_CANCELLED: 'The search was cancelled.',
+    UNKNOWN_ERROR: 'Something went wrong. Please try again.',
     DIRECTIONS_FAILED: 'Failed to calculate directions. Please try a different location or travel mode.',
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
     LOCATION_TIMEOUT: 'Location request timed out. Using last known location.',
@@ -22,6 +26,16 @@ export const INFO_MESSAGES = {
     DETECTING_LOCATION: 'Detecting location...',
     GETTING_LOCATION: 'Getting your location...',
     LOADING_DETAILS: 'Loading details...',
+    HOURS_NOT_AVAILABLE: 'Hours not available',
+    /** Shown in place of a travel time or distance the APIs could not provide. */
+    UNKNOWN_VALUE: '—',
+    TRAVEL_TIME_UNKNOWN: 'travel time unknown',
+} as const;
+
+export const FAIRNESS_LABELS = {
+    'very-fair': 'Very Fair',
+    fair: 'Somewhat Fair',
+    uneven: 'Uneven',
 } as const;
 
 export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;

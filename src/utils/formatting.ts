@@ -10,13 +10,6 @@ export const formatAddressForDisplay = (address: string | null): string => {
     return address;
 };
 
-export const formatPlaceType = (type: string): string => {
-    return type
-        .split('_')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
-};
-
 // --- Extract city name from vicinity/address ---
 // Nearby Search returns `vicinity` like "2 Orinda Theatre Square, Orinda"
 // We want the last part (city), not the street address.
