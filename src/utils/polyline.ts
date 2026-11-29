@@ -1,4 +1,5 @@
 import { Location } from '../types';
+import { haversineDistance } from './geo';
 
 const PRECISION = 1e5;
 const ASCII_OFFSET = 63;
@@ -43,6 +44,38 @@ export function decodePolyline(encoded: string): Location[] {
         points.push({ latitude: latitude / PRECISION, longitude: longitude / PRECISION });
     }
     return points;
+}
+
+const segmentLength = (a: Location, b: Location): number =>
+    haversineDistance(a.latitude, a.longitude, b.latitude, b.longitude);
+
+/**
+ * The point `fraction` (0–1, clamped) of the way along a path, measured by distance along it.
+ * A zero-length path returns its first point.
+ */
+export function pointAlongPath(path: Location[], fraction: number): Location {
+    const lengths = path.slice(1).map((point, i) => segmentLength(path[i], point));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    if (path.length < 2 || total <= 0) {
+        return path[0];
+    }
+
+    let remaining = Math.min(1, Math.max(0, fraction)) * total;
+    for (let i = 0; i < lengths.length; i++) {
+        if (remaining <= lengths[i] && lengths[i] > 0) {
+            const ratio = remaining / lengths[i];
+            const from = path[i];
+            const to = path[i + 1];
+            if (ratio === 0) return from;
+            if (ratio === 1) return to;
+            return {
+                latitude: from.latitude + (to.latitude - from.latitude) * ratio,
+                longitude: from.longitude + (to.longitude - from.longitude) * ratio,
+            };
+        }
+        remaining -= lengths[i];
+    }
+    return path[path.length - 1];
 }
 
 /** Squared planar distance from `point` to segment a–b, with longitude scaled for latitude. */

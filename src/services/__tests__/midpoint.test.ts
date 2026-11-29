@@ -22,11 +22,12 @@ const B = { latitude: 40.7, longitude: -120.95 };
 const C = { latitude: 43.252, longitude: -126.453 };
 const toLatLng = (p: Location) => ({ lat: p.latitude, lng: p.longitude });
 
-const step = (from: Location, to: Location, seconds: number, meters: number) => ({
+const step = (from: Location, to: Location, seconds: number, meters: number, polyline?: string) => ({
     distance: { value: meters },
     duration: { value: seconds },
     start_location: toLatLng(from),
     end_location: toLatLng(to),
+    ...(polyline ? { polyline: { points: polyline } } : {}),
 });
 
 const directions = (steps: ReturnType<typeof step>[], polyline?: string) => ({
@@ -72,7 +73,21 @@ describe('calculateRoadMidpoint', () => {
         expect(midpoint).not.toEqual(distanceBased);
     });
 
-    it('should interpolate by time within the step that crosses the halfway mark', async () => {
+    it("should place the midpoint on a curved step's own path, not on the chord", async () => {
+        // One 10-minute step A→C whose road bends through B (Google's documented polyline).
+        respond(directions([step(A, C, 600, 1, '_p~iF~ps|U_ulLnnqC_mqNvxq`@')]));
+        const { midpoint } = await calculateRoadMidpoint([A, C], 'driving');
+
+        // Half the path length (~394 of ~789 km) lies 26.4% of the way along B→C.
+        const t = (midpoint.latitude - B.latitude) / (C.latitude - B.latitude);
+        expect(t).toBeGreaterThan(0);
+        expect(t).toBeLessThan(1);
+        expect(midpoint.longitude).toBeCloseTo(B.longitude + t * (C.longitude - B.longitude), 6);
+        expect(midpoint.latitude).toBeCloseTo(41.374, 2);
+        expect(midpoint.longitude).toBeCloseTo(-122.403, 2);
+    });
+
+    it('should interpolate on the straight line within the step when it has no polyline', async () => {
         respond(directions([step(A, B, 200, 1), step(B, C, 800, 1)]));
         const { midpoint, totalDurationMinutes } = await calculateRoadMidpoint([A, C], 'driving');
         expect(midpoint.latitude).toBeCloseTo(B.latitude + (C.latitude - B.latitude) * 0.375, 10);

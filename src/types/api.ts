@@ -50,6 +50,8 @@ export interface DirectionsStep {
     duration: { value: number };
     start_location: LatLngLiteral;
     end_location: LatLngLiteral;
+    /** The step's own road geometry; needed to keep interpolated points on the road. */
+    polyline?: { points: string };
 }
 
 export interface DirectionsLeg {
@@ -100,12 +102,15 @@ const isGeocodingResult = (value: unknown): value is GeocodingResult =>
 export const isGeocodingResponse = (value: unknown): value is GoogleGeocodingResponse =>
     hasStatus(value) && isArrayOf(value.results, isGeocodingResult);
 
+const isEncodedPolyline = (value: unknown): value is { points: string } => isRecord(value) && isString(value.points);
+
 const isDirectionsStep = (value: unknown): value is DirectionsStep =>
     isRecord(value) &&
     hasNumericValue(value.distance) &&
     hasNumericValue(value.duration) &&
     isLatLng(value.start_location) &&
-    isLatLng(value.end_location);
+    isLatLng(value.end_location) &&
+    isOptional(value.polyline, isEncodedPolyline);
 
 const isDirectionsLeg = (value: unknown): value is DirectionsLeg =>
     isRecord(value) && isTextValue(value.distance) && isTextValue(value.duration) && isArrayOf(value.steps, isDirectionsStep);
@@ -113,7 +118,7 @@ const isDirectionsLeg = (value: unknown): value is DirectionsLeg =>
 const isDirectionsRoute = (value: unknown): value is DirectionsRoute =>
     isRecord(value) &&
     isArrayOf(value.legs, isDirectionsLeg) &&
-    isOptional(value.overview_polyline, (v): v is { points: string } => isRecord(v) && isString(v.points));
+    isOptional(value.overview_polyline, isEncodedPolyline);
 
 export const isDirectionsResponse = (value: unknown): value is GoogleDirectionsResponse =>
     hasStatus(value) && isArrayOf(value.routes, isDirectionsRoute);

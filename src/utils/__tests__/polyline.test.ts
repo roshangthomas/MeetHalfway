@@ -1,4 +1,4 @@
-import { decodePolyline, splitPathAt } from '../polyline';
+import { decodePolyline, pointAlongPath, splitPathAt } from '../polyline';
 
 describe('decodePolyline', () => {
     it("should decode Google's documented example", () => {
@@ -18,6 +18,32 @@ describe('decodePolyline', () => {
 
     it('should ignore a truncated trailing value', () => {
         expect(decodePolyline('_p~iF~ps|U_ulL')).toHaveLength(1);
+    });
+});
+
+describe('pointAlongPath', () => {
+    // On the equator, distance is proportional to the longitude difference.
+    const path = [
+        { latitude: 0, longitude: 0 },
+        { latitude: 0, longitude: 1 },
+        { latitude: 0, longitude: 3 },
+    ];
+
+    it('should place the point by distance along the path', () => {
+        const point = pointAlongPath(path, 0.5);
+        expect(point.latitude).toBeCloseTo(0, 10);
+        expect(point.longitude).toBeCloseTo(1.5, 10);
+    });
+
+    it('should return the ends for fractions 0 and 1, clamping beyond', () => {
+        expect(pointAlongPath(path, 0)).toEqual(path[0]);
+        expect(pointAlongPath(path, 1)).toEqual(path[2]);
+        expect(pointAlongPath(path, 1.5)).toEqual(path[2]);
+    });
+
+    it('should return the only point of a zero-length path without NaN', () => {
+        const same = { latitude: 1, longitude: 1 };
+        expect(pointAlongPath([same, { ...same }], 0.5)).toEqual(same);
     });
 });
 

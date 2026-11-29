@@ -2,11 +2,11 @@ import { CACHE_TTL, ENDPOINTS, googleMapsClient } from '../api/client';
 import { isFatalApiError } from '../api/apiErrors';
 import { MAX_RESULTS, SEARCH_RADIUS } from '../constants/map';
 import { Location, PlaceCategory, TravelMode } from '../types';
-import { DirectionsLeg, isDirectionsResponse, LatLngLiteral } from '../types/api';
+import { DirectionsLeg, DirectionsStep, isDirectionsResponse, LatLngLiteral } from '../types/api';
 import { isAppError } from '../utils/errors';
 import { haversineDistance } from '../utils/geo';
 import { logger } from '../utils/logger';
-import { decodePolyline, splitPathAt } from '../utils/polyline';
+import { decodePolyline, pointAlongPath, splitPathAt } from '../utils/polyline';
 import { getBatchTravelInfo } from './distanceMatrix';
 import { searchNearbyPlaces } from './placesSearch';
 import { scoreVenue } from './scoring';
@@ -39,6 +39,23 @@ const centroidRoute = (locations: Location[]): RouteMidpoint => {
     return { midpoint, totalDurationMinutes: null, routeSegments: straightSegments(locations, midpoint) };
 };
 
+/**
+ * The point `ratio` of the way through a step, assuming uniform speed within it: along the step's
+ * own polyline when it has one (so curving roads stay on the road), else on the straight line.
+ */
+function pointWithinStep(step: DirectionsStep, ratio: number): Location {
+    const path = step.polyline ? decodePolyline(step.polyline.points) : [];
+    if (path.length >= 2) {
+        return pointAlongPath(path, ratio);
+    }
+    const from = toLocation(step.start_location);
+    const to = toLocation(step.end_location);
+    return {
+        latitude: from.latitude + (to.latitude - from.latitude) * ratio,
+        longitude: from.longitude + (to.longitude - from.longitude) * ratio,
+    };
+}
+
 /** The point reached after half the leg's travel time, interpolated by time within its step. */
 function timeMidpoint(leg: DirectionsLeg): Location | null {
     const totalSeconds = leg.steps.reduce((sum, step) => sum + step.duration.value, 0);
@@ -51,12 +68,7 @@ function timeMidpoint(leg: DirectionsLeg): Location | null {
         const stepSeconds = step.duration.value;
         if (elapsed + stepSeconds >= halfSeconds) {
             const ratio = stepSeconds > 0 ? (halfSeconds - elapsed) / stepSeconds : 0;
-            const from = toLocation(step.start_location);
-            const to = toLocation(step.end_location);
-            return {
-                latitude: from.latitude + (to.latitude - from.latitude) * ratio,
-                longitude: from.longitude + (to.longitude - from.longitude) * ratio,
-            };
+            return pointWithinStep(step, ratio);
         }
         elapsed += stepSeconds;
     }
