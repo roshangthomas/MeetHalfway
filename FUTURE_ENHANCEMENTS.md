@@ -1,5 +1,9 @@
 # Future Enhancements & Performance Improvements
 
+> **Reviewed 2026-11-29 against the 2026-11 remediation:** the Expo SDK 58 upgrade, the Places API (New) migration and the map-first redesign. The plan is in [docs/superpowers/plans/2026-11-28-meethalfway-remediation.md](docs/superpowers/plans/2026-11-28-meethalfway-remediation.md).
+>
+> Each item now starts with a **Status** line. Every item keeps its original proposal for reference, but the proposal code predates the remediation: `@env`, direct axios calls, 9999 sentinels and `console.*` are all gone from the app. Follow the current code and [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md), not those snippets. Adding a dependency still needs approval (see `CLAUDE.md`).
+
 This document outlines planned enhancements and performance optimizations for MeetHalfway, along with implementation strategies for each.
 
 ---
@@ -7,27 +11,28 @@ This document outlines planned enhancements and performance optimizations for Me
 ## Table of Contents
 
 - [High Priority](#high-priority)
-  - [1. Distance Matrix API Integration](#1-distance-matrix-api-integration)
-  - [2. API Response Caching](#2-api-response-caching)
-  - [3. Image Caching & Optimization](#3-image-caching--optimization)
-  - [4. Consolidate API Client](#4-consolidate-api-client)
+  - [1. Distance Matrix API Integration](#1-distance-matrix-api-integration) — done
+  - [2. API Response Caching](#2-api-response-caching) — done (in the API client)
+  - [3. Image Caching & Optimization](#3-image-caching--optimization) — mostly done
+  - [4. Consolidate API Client](#4-consolidate-api-client) — done
 - [Medium Priority](#medium-priority)
-  - [5. Skeleton Loading States](#5-skeleton-loading-states)
-  - [6. Lazy Load Screens](#6-lazy-load-screens)
-  - [7. Global State Management](#7-global-state-management)
-  - [8. Map Marker Clustering](#8-map-marker-clustering)
-  - [9. Request Cancellation](#9-request-cancellation)
+  - [5. Skeleton Loading States](#5-skeleton-loading-states) — open
+  - [6. Lazy Load Screens](#6-lazy-load-screens) — open
+  - [7. Global State Management](#7-global-state-management) — open
+  - [8. Map Marker Clustering](#8-map-marker-clustering) — open
+  - [9. Request Cancellation](#9-request-cancellation) — done
 - [Lower Priority](#lower-priority)
-  - [10. Dark Mode Support](#10-dark-mode-support)
-  - [11. Offline Mode](#11-offline-mode)
-  - [12. Group Meetups](#12-group-meetups)
-  - [13. Real-Time Traffic](#13-real-time-traffic)
-  - [14. User Accounts & Favorites](#14-user-accounts--favorites)
-  - [15. Venue Reservations](#15-venue-reservations)
+  - [10. Dark Mode Support](#10-dark-mode-support) — open
+  - [11. Offline Mode](#11-offline-mode) — open
+  - [12. Group Meetups](#12-group-meetups) — done (up to 4 people)
+  - [13. Real-Time Traffic](#13-real-time-traffic) — open
+  - [14. User Accounts & Favorites](#14-user-accounts--favorites) — partly done (local saved places)
+  - [15. Venue Reservations](#15-venue-reservations) — open
 - [Technical Debt](#technical-debt)
-  - [16. TypeScript Strict Mode](#16-typescript-strict-mode)
-  - [17. Testing Infrastructure](#17-testing-infrastructure)
-  - [18. Performance Monitoring](#18-performance-monitoring)
+  - [16. TypeScript Strict Mode](#16-typescript-strict-mode) — open
+  - [17. Testing Infrastructure](#17-testing-infrastructure) — done
+  - [18. Performance Monitoring](#18-performance-monitoring) — open
+- [Found in the 2026-11 review](#found-in-the-2026-11-review)
 
 ---
 
@@ -35,7 +40,16 @@ This document outlines planned enhancements and performance optimizations for Me
 
 ### 1. Distance Matrix API Integration
 
-**Current Problem:**
+**Status: Done (2026-11).** `src/services/distanceMatrix.ts` `getBatchTravelInfo(origins, venues, mode, { signal, onProgress })` works like this:
+
+- It takes all 2–4 participants as origins.
+- Each request carries `min(25, floor(100 / origins))` destinations, so no request exceeds 100 elements.
+- Batches run in parallel and report progress.
+- A failed element or batch yields `null` travel, never the 9999 sentinel used below, and those venues rank last.
+
+The search trims candidates to the nearest 40 before calling it. Directions is used only for the two-person midpoint.
+
+**Original problem (before 2026-11):**
 The app makes sequential API calls to get travel times for each venue. For 20 venues, this means ~40 individual Directions API requests (one from each user's location to each venue).
 
 **Solution:**
@@ -115,7 +129,16 @@ export const getBatchTravelInfo = async (
 
 ### 2. API Response Caching
 
-**Current Problem:**
+**Status: Done (2026-11), with a different design.** Caching lives in the API client, not in per-API React Query hooks. `src/api/cache.ts` is a bounded (200-entry) TTL LRU cache used by both clients in `src/api/client.ts`. It stores only successful, validated responses. TTLs:
+
+- Geocoding: 24 h
+- Directions and Distance Matrix: 5 min
+- Nearby Search and Place Details: 10 min
+- Autocomplete: 1 min
+
+`QueryProvider` exists, but React Query is used only for place-details request state, configured to keep no copy of its own. The `useGeocoding` and `usePlacePredictions` hooks below were not built, and shouldn't be: they would duplicate the client cache.
+
+**Original problem (before 2026-11):**
 No caching exists for API responses. Repeated searches for the same location hit the API every time.
 
 **Solution:**
@@ -188,7 +211,13 @@ export const usePlacePredictions = (input: string) => {
 
 ### 3. Image Caching & Optimization
 
-**Current Problem:**
+**Status: Mostly done (2026-11).** `ResultRow` and `ImageCarousel` use `expo-image` with `cachePolicy="disk"` and the bundled placeholder, and the carousel renders photos lazily as you page.
+
+Smaller thumbnails are **still open**. Photos come from Places API (New) via `buildPhotoUrl(photoName, maxWidthPx = 800)` in `src/utils/photos.ts`, not the legacy `place/photo` endpoint shown below. The 76pt list thumbnails use the same 800 px URL as the detail hero. Fixing this means keeping the photo resource names on the venue, or building a second, smaller URL for rows.
+
+`RestaurantList.tsx` and `location.ts`, referenced below, no longer exist.
+
+**Original problem (before 2026-11):**
 Restaurant images are loaded fresh every time with no disk caching.
 
 **Solution:**
@@ -237,7 +266,14 @@ const getPhotoUrl = (photoReference: string, maxWidth: number = 200) => {
 
 ### 4. Consolidate API Client
 
-**Current Problem:**
+**Status: Done (2026-11).** Every Google call goes through `src/api/client.ts`:
+
+- `googleMapsClient`: Geocoding, Directions, Distance Matrix
+- `placesClient`: Places API (New), with a required field mask
+
+Each call passes a response type guard. Failures map to `AppError` with user-safe messages (`src/api/apiErrors.ts`), and only successes are cached. The class-with-interceptors sample below was not used. Note that it treats `ZERO_RESULTS` as an error and would cache failed responses, and the real client does neither.
+
+**Original problem (before 2026-11):**
 `src/api/client.ts` exists but services use direct axios calls.
 
 **Solution:**
@@ -349,7 +385,9 @@ export const searchRestaurants = async (location: Location, category: PlaceCateg
 
 ### 5. Skeleton Loading States
 
-**Current Problem:**
+**Status: Open, smaller scope.** Searches now show a step-by-step progress card over the Home map (`SearchProgressOverlay`), and Results receive their data with navigation, so neither has a spinner. Spinners remain for place details on the detail screen (with "Loading details...") and for the location screens' `LoadingOverlay`. Those are the candidates for skeletons. Use the design tokens (`SPACING`, `BORDER_RADIUS`, `COLORS.SKELETON`) instead of the literal sizes in the sample.
+
+**Original problem (before 2026-11):**
 Loading states show only a spinner with no content preview.
 
 **Solution:**
@@ -460,6 +498,8 @@ export const SkeletonList: React.FC<{ count?: number }> = ({ count = 5 }) => (
 
 ### 6. Lazy Load Screens
 
+**Status: Open, low value.** Screens are named exports (`export const ResultsScreen`), so `React.lazy` would need default exports or a wrapper. Measure startup before investing here.
+
 **Current Problem:**
 All screens are bundled and loaded at startup.
 
@@ -501,6 +541,8 @@ const LoadingFallback = () => (
 ---
 
 ### 7. Global State Management
+
+**Status: Open.** Search results still travel to Results and RestaurantDetail as navigation params. The sample store below predates group search: it would need a participants list (see `useParticipants`), not a single partner. Search inputs already live in hooks (`useParticipants`, `useUserLocation`, `useSearchPreferences`), and saved places in `SavedPlacesProvider`. Zustand would be a new dependency.
 
 **Current Problem:**
 Large data objects are passed through navigation params, causing serialization overhead.
@@ -590,6 +632,8 @@ navigation.navigate('Results'); // No params needed
 
 ### 8. Map Marker Clustering
 
+**Status: Open, low value for now.** Maps came back in the redesign (`react-native-maps` on Home and Results: Apple Maps on iOS, Google Maps on Android), but a search returns at most 20 places, so there are at most 20 pins. Clustering would matter only if results grow. Any clustering library must work with the custom `ResultPin` markers and Apple Maps.
+
 **Current Problem:**
 All markers render individually, causing performance issues with many venues.
 
@@ -641,7 +685,14 @@ export const ClusteredMap: React.FC<MapProps> = ({ restaurants, ...props }) => {
 
 ### 9. Request Cancellation
 
-**Current Problem:**
+**Status: Done (2026-11).**
+
+- **Searches:** `useMeetingSearch` owns an `AbortController`. A new search, Cancel, or unmount aborts the old one, and a cancelled search resolves to `null` so it can't update the UI. Both API clients accept an `AbortSignal`.
+- **Place details:** `usePlaceDetails` passes React Query's signal.
+- **Location screens:** these discard stale results with request ids (`useLocationRequest`).
+- **Autocomplete (still open):** `LocationInput` ignores stale prediction responses but doesn't yet abort the in-flight request.
+
+**Original problem (before 2026-11):**
 In-flight requests continue even when user navigates away or types new input.
 
 **Solution:**
@@ -703,6 +754,8 @@ const search = async () => {
 
 ### 10. Dark Mode Support
 
+**Status: Open.** The app is light-only on purpose: `userInterfaceStyle: "light"`, and `plugins/withAndroidLightTheme.js` pins the Android theme. A dark theme would need dark variants of every text token, including the WCAG AA `*_TEXT` tokens and `PARTICIPANT_TEXT_COLORS`, with the pairs added to `src/constants/__tests__/colors.contrast.test.ts`. It would also need dark map styles.
+
 **Solution:**
 Use React Native's `useColorScheme` hook and create theme variants.
 
@@ -745,6 +798,8 @@ export const useTheme = () => {
 ---
 
 ### 11. Offline Mode
+
+**Status: Open.** Today `OfflineNotice` shows a banner and announces the loss of connection, and searches fail with the network message. If you implement this, use `logger` instead of `console.error`, and parse stored data with a type guard (as the other AsyncStorage readers do). Remember that place open/closed state goes stale quickly.
 
 **Solution:**
 Cache search results to AsyncStorage for offline access.
@@ -804,6 +859,18 @@ export const getCachedResults = async (searchKey: string) => {
 
 ### 12. Group Meetups
 
+**Status: Done for up to 4 people (2026-11).** `MAX_PARTICIPANTS = 4`, so it's you plus three others.
+
+- **Midpoint:** two people use the travel-time midpoint along the route. Three or four use the centroid, which is then moved onto the best-scoring nearby venue.
+- **Ranking:** fairness is the spread between the longest and shortest trip (`maxTimeDifference`), weighted 50%.
+- **UI:** a dynamic participant list on Home, and one split-bar segment and travel card per person.
+
+Still open:
+
+- a travel-time-optimal starting point for 3–4 people instead of the geographic centroid
+- an option to minimise the longest trip
+- more than four people
+
 **Solution:**
 Extend the algorithm to handle 3+ people by finding a centroid and optimizing for minimal total/maximum travel time.
 
@@ -816,6 +883,8 @@ Extend the algorithm to handle 3+ people by finding a centroid and optimizing fo
 ---
 
 ### 13. Real-Time Traffic
+
+**Status: Open.** Add the parameters through `googleMapsClient` in `src/services/midpoint.ts` (Directions) and `src/services/distanceMatrix.ts` (Distance Matrix also supports `departure_time` and `duration_in_traffic`), not with a direct axios call and key as in the sample. The cache keys include the params, so traffic-aware responses cache separately. Both are Google legacy services, so migrating to the Routes API (traffic-aware routing preferences) may be the better path.
 
 **Solution:**
 Add `departure_time=now` to Directions API calls to get traffic-aware estimates.
@@ -843,6 +912,8 @@ const travelTime = response.data.routes[0].legs[0].duration_in_traffic;
 
 ### 14. User Accounts & Favorites
 
+**Status: Partly done.** You can save places on the device: the heart on result rows and the detail screen toggles a saved place id, persisted in AsyncStorage by `SavedPlacesProvider`. There is no saved-places screen yet, no frequent locations, no history and no accounts or sync. Firebase would be a new dependency.
+
 **Solution:**
 Integrate Firebase Authentication and Firestore.
 
@@ -855,6 +926,8 @@ Integrate Firebase Authentication and Firestore.
 ---
 
 ### 15. Venue Reservations
+
+**Status: Open.** With Places API (New), reservation support comes from the place's `reservable` field. Adding it to the details field mask in `src/services/placeDetails.ts` moves the request to a higher billing tier.
 
 **Solution:**
 Integrate with reservation APIs like OpenTable, Resy, or Yelp Reservations.
@@ -869,6 +942,8 @@ Integrate with reservation APIs like OpenTable, Resy, or Yelp Reservations.
 ## Technical Debt
 
 ### 16. TypeScript Strict Mode
+
+**Status: Open.** Still only `strict: true` (TypeScript 6, `expo/tsconfig.base`). Expo CLI resolves `tsconfig.json` `paths` itself, so `babel-plugin-module-resolver` (a new dependency) shouldn't be needed for aliases. There is no `src/store/` for the `@store/*` alias below.
 
 **Current state:** Basic strict mode enabled.
 
@@ -907,6 +982,13 @@ Also add `babel-plugin-module-resolver` for path alias support.
 
 ### 17. Testing Infrastructure
 
+**Status: Done (2026-11).**
+
+- **Stack:** Jest 30 with `jest-expo` and React Native Testing Library 14. RNTL's built-in matchers replace `@testing-library/jest-native`.
+- **Mocks:** `jest.setup.ts` and `__mocks__/react-native-maps.tsx` cover the native libraries, and a fake Google world (`src/services/__testUtils__/`) keeps tests off the network.
+- **Gate:** `npm run verify` (typecheck, lint, Jest) runs in CI on every PR.
+- **Sample below:** it's outdated. `calculateMidpoint` now lives in `src/services/midpoint.ts` and takes a `Location[]`.
+
 **Solution:**
 Set up Jest with React Native Testing Library.
 
@@ -935,6 +1017,8 @@ describe('calculateMidpoint', () => {
 ---
 
 ### 18. Performance Monitoring
+
+**Status: Open.** `logger.error` only writes to the console, so release builds have no crash or error reporting. `sentry-expo`, used below, is deprecated in favour of `@sentry/react-native` and its Expo config plugin. Either way it is a new dependency, and events must not include the API key or precise locations.
 
 **Solution:**
 Integrate Sentry or Firebase Performance.
@@ -967,23 +1051,34 @@ transaction.finish();
 
 ---
 
+## Found in the 2026-11 review
+
+New items from the remediation's known limitations (see [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md#11-known-limitations)):
+
+- **Move Directions and Distance Matrix to the Routes API** (`computeRoutes`, `computeRouteMatrix`). Google has moved both to legacy status.
+- **Keep the API key off the device** with a small server-side proxy. Today `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` is in the bundle and in photo URLs, and it can't carry an app restriction.
+- **Broader venue search.** One Nearby Search returns at most 20 places shared across all selected categories. Searching per category, or paging, would stop popular types from crowding out the rest.
+- **A saved-places screen** for the places saved with the heart.
+
+---
+
 ## Implementation Priority Matrix
 
-| Enhancement | Impact | Effort | Priority Score |
-|------------|--------|--------|----------------|
-| Distance Matrix API | 🔥🔥🔥 | Medium | **10** |
-| API Response Caching | 🔥🔥🔥 | Medium | **9** |
-| Image Caching | 🔥🔥 | Low | **8** |
-| Skeleton Loading | 🔥🔥 | Medium | **7** |
-| Consolidate API Client | 🔥 | Low | **7** |
-| Global State (Zustand) | 🔥🔥 | Medium | **6** |
-| Request Cancellation | 🔥 | Low | **6** |
-| Map Clustering | 🔥🔥 | Medium | **5** |
-| Dark Mode | 🔥 | Medium | **4** |
-| Lazy Loading | 🔥 | Low | **4** |
-| Testing Setup | 🔥 | High | **3** |
-| Offline Mode | 🔥 | High | **3** |
-| Group Meetups | 🔥🔥 | High | **2** |
+| Enhancement | Impact | Effort | Priority Score | Status (2026-11) |
+|------------|--------|--------|----------------|------------------|
+| Distance Matrix API | 🔥🔥🔥 | Medium | **10** | Done |
+| API Response Caching | 🔥🔥🔥 | Medium | **9** | Done (API client cache) |
+| Image Caching | 🔥🔥 | Low | **8** | Done; smaller thumbnails open |
+| Skeleton Loading | 🔥🔥 | Medium | **7** | Open (detail screen) |
+| Consolidate API Client | 🔥 | Low | **7** | Done |
+| Global State (Zustand) | 🔥🔥 | Medium | **6** | Open |
+| Request Cancellation | 🔥 | Low | **6** | Done; autocomplete abort open |
+| Map Clustering | 🔥🔥 | Medium | **5** | Open (≤ 20 pins today) |
+| Dark Mode | 🔥 | Medium | **4** | Open |
+| Lazy Loading | 🔥 | Low | **4** | Open |
+| Testing Setup | 🔥 | High | **3** | Done |
+| Offline Mode | 🔥 | High | **3** | Open |
+| Group Meetups | 🔥🔥 | High | **2** | Done (up to 4 people) |
 
 ---
 
@@ -992,12 +1087,12 @@ transaction.finish();
 To implement any of these enhancements:
 
 1. Create a feature branch: `git checkout -b feature/enhancement-name`
-2. Follow the implementation guide above
-3. Test thoroughly on both iOS and Android
-4. Submit a pull request with description of changes
+2. Follow the implementation guide above, adapted to the current code (see the status notes)
+3. Run `npm run verify`, and test on both iOS and Android
+4. Submit a pull request with a description of the changes. CI runs `npm run verify`, and the PR gets a `review-bugbot` review before merge.
 
 ---
 
-*Last updated: January 2026*
+*Last updated: November 2026 (reviewed against the 2026-11 remediation)*
 
 
