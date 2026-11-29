@@ -112,6 +112,16 @@ const COMPONENT_TEXT_PAIRS: Record<string, TextPair[]> = {
         pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
     ],
     AnimatedSplash: [pair('TEXT', COLORS.TEXT, 'WHITE', COLORS.WHITE)],
+    // Detail and location screens: outlined closed badge and error text on white or
+    // BACKGROUND, today's hours row on the PRIMARY_LIGHT tint, and the dark label on
+    // the permission-denied warning button.
+    Screens: [
+        pair('ERROR', COLORS.ERROR, 'SURFACE', COLORS.SURFACE),
+        pair('ERROR', COLORS.ERROR, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('SUCCESS_TEXT', COLORS.SUCCESS_TEXT, 'SURFACE', COLORS.SURFACE),
+        pair('TEXT', COLORS.TEXT, 'PRIMARY_LIGHT', COLORS.PRIMARY_LIGHT),
+        pair('TEXT', COLORS.TEXT, 'WARNING', COLORS.WARNING),
+    ],
 };
 
 /** Text of at least 18.66px bold or 24px regular, where AA asks for 3:1. */

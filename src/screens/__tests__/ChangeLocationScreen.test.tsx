@@ -8,7 +8,7 @@ import { ChangeLocationScreen } from '../ChangeLocationScreen';
 import { LocationPermissionScreen } from '../LocationPermissionScreen';
 import { getCurrentLocation } from '../../services/location';
 import { resolveLocation } from '../../services/geocoding';
-import { ERROR_MESSAGES, INFO_MESSAGES } from '../../constants';
+import { ERROR_MESSAGES, INFO_MESSAGES, LOCATION_COPY, MIN_TOUCH_TARGET } from '../../constants';
 import { logger } from '../../utils/logger';
 import type { Location, RootStackParamList } from '../../types';
 
@@ -129,6 +129,24 @@ describe('ChangeLocationScreen', () => {
         expect(homeParams(navigationRef)).toEqual({ newLocation: RESOLVED, newAddress: INFO_MESSAGES.CURRENT_LOCATION });
     });
 
+    it('should label the current-location button and give it at least a 44pt touch target', async () => {
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+
+        const button = await screen.findByRole('button', { name: LOCATION_COPY.USE_CURRENT_LOCATION });
+        expect(button).toHaveStyle({ minHeight: MIN_TOUCH_TARGET });
+    });
+
+    it('should show a failed current-location fix as an alert below the form', async () => {
+        mockGetCurrentLocation.mockRejectedValueOnce(new Error('Location request timed out'));
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+
+        await fireEvent.press(await screen.findByRole('button', { name: LOCATION_COPY.USE_CURRENT_LOCATION }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE);
+    });
+
     it('should show a user-facing message instead of a raw error when the lookup fails', async () => {
         mockResolveLocation.mockRejectedValueOnce(new Error('Request failed with status code 403'));
         const navigationRef = createNavigationContainerRef<RootStackParamList>();
@@ -142,7 +160,60 @@ describe('ChangeLocationScreen', () => {
     });
 });
 
+async function openLocationPermission(navigationRef: TestNavigationRef) {
+    await renderStack(navigationRef);
+    // Home resets to this screen when location is denied, so it is the only route.
+    await act(async () => navigationRef.reset({ index: 0, routes: [{ name: 'LocationPermission' }] }));
+}
+
 describe('LocationPermissionScreen', () => {
+    it('should replace itself with Home carrying the typed address when the manual lookup succeeds', async () => {
+        mockResolveLocation.mockResolvedValueOnce(RESOLVED);
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openLocationPermission(navigationRef);
+        await fireEvent.changeText(await screen.findByLabelText('Your location'), '1 Main St');
+
+        await fireEvent.press(screen.getByRole('button', { name: LOCATION_COPY.SUBMIT_LOCATION }));
+
+        expect(await screen.findByText('1 Main St')).toBeOnTheScreen();
+        const routes = navigationRef.getRootState()?.routes ?? [];
+        expect(routes.map((route) => route.name)).toEqual(['Home']);
+        expect(routes[0].params).toEqual({ newLocation: RESOLVED, newAddress: '1 Main St' });
+    });
+
+    it('should go to the apply-settings step and back from labelled step links', async () => {
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openLocationPermission(navigationRef);
+
+        await fireEvent.press(await screen.findByRole('button', { name: LOCATION_COPY.ALREADY_ENABLED }));
+
+        expect(screen.getByRole('header', { name: LOCATION_COPY.a11yStep(2, LOCATION_COPY.STEP_APPLY_TITLE) })).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('button', { name: LOCATION_COPY.GO_BACK }));
+        expect(screen.getByRole('header', { name: LOCATION_COPY.a11yStep(1, LOCATION_COPY.STEP_ENABLE_TITLE) })).toBeOnTheScreen();
+    });
+
+    it('should give the step links at least a 44pt touch target', async () => {
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openLocationPermission(navigationRef);
+
+        expect(await screen.findByRole('button', { name: LOCATION_COPY.ALREADY_ENABLED })).toHaveStyle({
+            minHeight: MIN_TOUCH_TARGET,
+        });
+    });
+
+    it('should start again from a fresh Home when Refresh App is pressed', async () => {
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openLocationPermission(navigationRef);
+        await fireEvent.press(await screen.findByRole('button', { name: LOCATION_COPY.ALREADY_ENABLED }));
+
+        await fireEvent.press(screen.getByRole('button', { name: LOCATION_COPY.REFRESH_APP }));
+
+        expect(await screen.findByText('Home')).toBeOnTheScreen();
+        const routes = navigationRef.getRootState()?.routes ?? [];
+        expect(routes.map((route) => route.name)).toEqual(['Home']);
+        expect(routes[0].params).toBeUndefined();
+    });
+
     it('should open the settings that fix location access', async () => {
         const navigationRef = createNavigationContainerRef<RootStackParamList>();
         await renderStack(navigationRef);

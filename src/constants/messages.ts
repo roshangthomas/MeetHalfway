@@ -17,6 +17,7 @@ export const ERROR_MESSAGES = {
     INVALID_REQUEST: 'The request could not be completed. Please check the locations and try again.',
     SEARCH_CANCELLED: 'The search was cancelled.',
     UNKNOWN_ERROR: 'Something went wrong. Please try again.',
+    PLACE_DETAILS_FAILED: "Couldn't load this place's hours and phone number.",
     DIRECTIONS_FAILED: 'Failed to calculate directions. Please try a different location or travel mode.',
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
     LOCATION_TIMEOUT: 'Finding your location took too long. Try again or enter your location manually.',
@@ -74,6 +75,68 @@ export const NO_RESULTS_COPY = {
         'Searching with different locations',
     ],
     TRY_AGAIN_HINT: 'Returns to your search with the same people and settings',
+    /** Read out when the screen opens. */
+    announcement: (title: string, message: string) => `${title}. ${message}`,
+    bullet: (tip: string) => `• ${tip}`,
+} as const;
+
+/** Restaurant detail screen. */
+export const DETAIL_COPY = {
+    OPEN: 'Open',
+    CLOSED: 'Closed',
+    TRAVEL_COMPARISON: 'Travel Comparison',
+    todayHours: (hours: string) => `Today: ${hours}`,
+    SEE_ALL_HOURS: 'See all',
+    HIDE_HOURS: 'Hide',
+    GET_DIRECTIONS: 'Get Directions',
+    // Screen-reader wording.
+    A11Y_OPEN: 'Open now',
+    A11Y_CLOSED: 'Closed now',
+    a11yHoursToggle: (todayHours: string) => `Opening hours. Today: ${todayHours}`,
+    HOURS_TOGGLE_HINT: 'Shows or hides the hours for every day',
+    a11yHoursRow: (day: string, hours: string) => `${day}: ${hours}`,
+    a11yTodayHoursRow: (day: string, hours: string) => `Today, ${day}: ${hours}`,
+    a11yTravel: (name: string, duration: string, distance: string | null) =>
+        distance ? `${name}: ${duration}, ${distance}` : `${name}: ${duration}`,
+    a11yAddress: (address: string) => `Address: ${address}`,
+    ADDRESS_HINT: 'Opens this place in your maps app',
+    a11yPhone: (phoneNumber: string) => `Call ${phoneNumber}`,
+    DIRECTIONS_HINT: 'Opens directions from your starting point in your maps app',
+    share: (placeName: string) => `Share ${placeName}`,
+    SHARE_HINT: 'Opens the share sheet with a map link to this place',
+    call: (placeName: string) => `Call ${placeName}`,
+    RETRY_DETAILS_HINT: "Loads this place's hours and phone number again",
+} as const;
+
+/** Location permission and change-location screens. */
+export const LOCATION_COPY = {
+    PERMISSION_TITLE: 'Location Access',
+    PERMISSION_EXPLANATION:
+        "We need your location to find places that are halfway between you and your friend's location.",
+    STEP_ENABLE_TITLE: 'Enable Location Access',
+    OPEN_LOCATION_SETTINGS: 'Open Location Settings',
+    ALREADY_ENABLED: "I've already enabled location",
+    STEP_APPLY_TITLE: 'Apply New Settings',
+    REFRESH_APP: 'Refresh App',
+    GO_BACK: 'Go back',
+    OR: 'OR',
+    SUBMIT_LOCATION: 'Submit Location',
+    ACCESS_REQUIRED_TITLE: 'Location Access Required',
+    ACCESS_REQUIRED_BODY: 'To use your current location, please enable location permissions for this app.',
+    MANUAL_ALTERNATIVE: 'Alternatively, you can manually enter your location below.',
+    YOUR_LOCATION_LABEL: 'Your Location:',
+    SET_MY_LOCATION: 'Set My Location',
+    USE_CURRENT_LOCATION: 'Use My Current Location',
+    ADDRESS_PLACEHOLDER: 'Enter your location...',
+    // Screen-reader wording.
+    a11yStep: (step: number, title: string) => `Step ${step}: ${title}`,
+    OPEN_SETTINGS_HINT: 'Opens the settings where location access is turned on',
+    ALREADY_ENABLED_HINT: 'Goes to the step that applies the new setting',
+    REFRESH_APP_HINT: 'Starts again from the Home screen with location access',
+    GO_BACK_HINT: 'Returns to the step that opens location settings',
+    SUBMIT_HINT: 'Looks up this address and uses it as your starting point',
+    USE_CURRENT_LOCATION_HINT: "Uses this device's location as your starting point",
+    PRECISE_LOCATION_HINT: 'Asks to turn on precise location',
 } as const;
 
 /** Screen-reader labels for controls that have no visible text of their own. */
