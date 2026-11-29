@@ -15,7 +15,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { TravelModePicker } from '../components/TravelModePicker';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { OfflineNotice } from '../components/OfflineNotice';
 import {
     calculateMidpoint,
     calculateRoadMidpoint,
@@ -306,7 +305,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                         setError(ERROR_MESSAGES.NETWORK_ERROR);
                     }}
                 />
-                <OfflineNotice />
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     style={styles.keyboardAvoidingContainer}

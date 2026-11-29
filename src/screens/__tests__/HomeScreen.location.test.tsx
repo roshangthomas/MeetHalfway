@@ -14,7 +14,12 @@ jest.mock('../../components/StaticMapPreview', () => ({ __esModule: true, defaul
 jest.mock('../../components/TravelModePicker', () => ({ TravelModePicker: () => null }));
 jest.mock('../../components/CategoryPicker', () => ({ CategoryPicker: () => null }));
 jest.mock('../../components/LoadingOverlay', () => ({ LoadingOverlay: () => null }));
-jest.mock('../../components/OfflineNotice', () => ({ OfflineNotice: () => null }));
+jest.mock('../../components/OfflineNotice', () => ({
+    OfflineNotice: () => {
+        const { Text: MockText } = jest.requireActual<typeof import('react-native')>('react-native');
+        return <MockText>Offline notice</MockText>;
+    },
+}));
 jest.mock('../../components/LocationInput', () => ({ LocationInput: () => null }));
 
 const mockUseUserLocation = jest.mocked(useUserLocation);
@@ -122,5 +127,14 @@ describe('HomeScreen location states', () => {
         await renderHome(navigationRef, { newLocation: CHOSEN, newAddress: INFO_MESSAGES.CURRENT_LOCATION });
 
         await waitFor(() => expect(setUserLocation).toHaveBeenCalledWith(CHOSEN, null));
+    });
+
+    it('should leave the offline banner to the app shell', async () => {
+        mockUseUserLocation.mockReturnValue(locationResult({ status: 'ready', location: CHOSEN }));
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+        await renderHome(navigationRef);
+
+        expect(screen.queryByText('Offline notice')).toBeNull();
     });
 });

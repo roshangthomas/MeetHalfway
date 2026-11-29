@@ -17,6 +17,8 @@ export const ERROR_MESSAGES = {
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
     LOCATION_TIMEOUT: 'Finding your location took too long. Try again or enter your location manually.',
     ENTER_YOUR_LOCATION: 'Please enter your location.',
+    OFFLINE_TITLE: 'No Internet Connection',
+    OFFLINE_BODY: 'Please check your WiFi or cellular connection',
 } as const;
 
 export const INFO_MESSAGES = {
