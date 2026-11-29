@@ -1,18 +1,24 @@
 import { Alert, AppState, AppStateStatus } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ExpoLocation from 'expo-location';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useUserLocation } from '../useUserLocation';
-import {
-    checkPreciseLocationPermission,
-    getCurrentLocation,
-    getLastKnownLocation,
-    getLocationFromCache,
-} from '../../services/location';
 import { ERROR_MESSAGES } from '../../constants';
 import { AppError } from '../../utils/errors';
-import { logger } from '../../utils/logger';
 import type { Location } from '../../types';
+import {
+    CHOSEN,
+    CHOSEN_ADDRESS,
+    GPS_FIX,
+    OS_CACHED,
+    PermissionResponse,
+    deferred,
+    mockExpoLocation,
+    mockGetCurrentLocation,
+    mockGetLastKnownLocation,
+    mockRequestPermission,
+    permission,
+    resetLocationWorld,
+} from '../__testUtils__/userLocation';
 
 jest.mock('expo-location', () => ({
     PermissionStatus: { GRANTED: 'granted', UNDETERMINED: 'undetermined', DENIED: 'denied' },
@@ -32,50 +38,9 @@ jest.mock('../../utils/settings', () => ({
     openDeviceLocationSettings: jest.fn(() => Promise.resolve()),
 }));
 
-const MANUAL_LOCATION_KEY = '@meethalfway/manualLocation';
-const OS_CACHED: Location = { latitude: 40.7, longitude: -74.0 };
-const GPS_FIX: Location = { latitude: 40.71, longitude: -74.01 };
-const CHOSEN: Location = { latitude: 34.05, longitude: -118.24 };
-const CHOSEN_ADDRESS = '200 N Spring St, Los Angeles';
-
-const mockExpoLocation = jest.mocked(ExpoLocation);
-const mockGetCurrentLocation = jest.mocked(getCurrentLocation);
-const mockGetLastKnownLocation = jest.mocked(getLastKnownLocation);
-const mockGetLocationFromCache = jest.mocked(getLocationFromCache);
-const mockRequestPermission = jest.mocked(checkPreciseLocationPermission);
 const { PermissionStatus } = ExpoLocation;
 
-type PermissionResponse = Awaited<ReturnType<typeof ExpoLocation.getForegroundPermissionsAsync>>;
-
-function permission(status: ExpoLocation.PermissionStatus, canAskAgain = true): PermissionResponse {
-    return { status, granted: status === PermissionStatus.GRANTED, canAskAgain, expires: 'never' };
-}
-
-function deferred<T>() {
-    let resolve: (value: T) => void = () => undefined;
-    const promise = new Promise<T>((res) => {
-        resolve = res;
-    });
-    return { promise, resolve };
-}
-
-async function rememberManualLocation(location: Location, address: string) {
-    await AsyncStorage.setItem(MANUAL_LOCATION_KEY, JSON.stringify({ ...location, address }));
-}
-
-beforeEach(async () => {
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
-    jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(logger, 'error').mockImplementation(() => undefined);
-    await AsyncStorage.clear();
-    mockExpoLocation.hasServicesEnabledAsync.mockResolvedValue(true);
-    mockExpoLocation.getForegroundPermissionsAsync.mockResolvedValue(permission(PermissionStatus.GRANTED));
-    mockRequestPermission.mockResolvedValue('granted');
-    mockGetLastKnownLocation.mockResolvedValue(null);
-    mockGetLocationFromCache.mockResolvedValue(null);
-    mockGetCurrentLocation.mockResolvedValue(GPS_FIX);
-});
+beforeEach(resetLocationWorld);
 
 describe('useUserLocation', () => {
     it('should show the OS cached location first and then the fresh fix', async () => {
@@ -152,19 +117,6 @@ describe('useUserLocation', () => {
         expect(result.current.error).toBeNull();
     });
 
-    it('should use the remembered manual location without asking again when permission is denied', async () => {
-        await rememberManualLocation(CHOSEN, CHOSEN_ADDRESS);
-        mockExpoLocation.getForegroundPermissionsAsync.mockResolvedValue(permission(PermissionStatus.DENIED));
-
-        const { result } = await renderHook(() => useUserLocation());
-
-        await waitFor(() => expect(result.current.status).toBe('ready'));
-        expect(result.current.location).toEqual(CHOSEN);
-        expect(result.current.address).toBe(CHOSEN_ADDRESS);
-        expect(mockRequestPermission).not.toHaveBeenCalled();
-        expect(mockGetCurrentLocation).not.toHaveBeenCalled();
-    });
-
     it('should report denied when permission is denied and no manual location is remembered', async () => {
         mockExpoLocation.getForegroundPermissionsAsync.mockResolvedValue(permission(PermissionStatus.DENIED, false));
 
@@ -195,16 +147,6 @@ describe('useUserLocation', () => {
         expect(mockGetCurrentLocation).not.toHaveBeenCalled();
     });
 
-    it('should use the remembered manual location when location services are off', async () => {
-        await rememberManualLocation(CHOSEN, CHOSEN_ADDRESS);
-        mockExpoLocation.hasServicesEnabledAsync.mockResolvedValue(false);
-
-        const { result } = await renderHook(() => useUserLocation());
-
-        await waitFor(() => expect(result.current.status).toBe('ready'));
-        expect(result.current.address).toBe(CHOSEN_ADDRESS);
-    });
-
     it('should carry on detecting when the services check itself fails', async () => {
         mockExpoLocation.hasServicesEnabledAsync.mockRejectedValue(new Error('native module missing'));
 
@@ -212,31 +154,6 @@ describe('useUserLocation', () => {
 
         await waitFor(() => expect(result.current.status).toBe('ready'));
         expect(result.current.location).toEqual(GPS_FIX);
-    });
-
-    it('should remember a chosen address so a denied user is not asked to retype it next launch', async () => {
-        const firstLaunch = await renderHook(() => useUserLocation());
-        await waitFor(() => expect(firstLaunch.result.current.status).toBe('ready'));
-        await act(async () => firstLaunch.result.current.setUserLocation(CHOSEN, CHOSEN_ADDRESS));
-        await firstLaunch.unmount();
-        mockExpoLocation.getForegroundPermissionsAsync.mockResolvedValue(permission(PermissionStatus.DENIED));
-
-        const { result } = await renderHook(() => useUserLocation());
-
-        await waitFor(() => expect(result.current.status).toBe('ready'));
-        expect(result.current.location).toEqual(CHOSEN);
-        expect(result.current.address).toBe(CHOSEN_ADDRESS);
-    });
-
-    it('should not remember a chosen device location as a manual address', async () => {
-        const { result } = await renderHook(() => useUserLocation());
-        await waitFor(() => expect(result.current.status).toBe('ready'));
-
-        await act(async () => result.current.setUserLocation(CHOSEN, null));
-
-        expect(result.current.location).toEqual(CHOSEN);
-        expect(result.current.address).toBeNull();
-        expect(await AsyncStorage.getItem(MANUAL_LOCATION_KEY)).toBeNull();
     });
 
     it('should not report denied when the user chose a location while permission was being checked', async () => {
