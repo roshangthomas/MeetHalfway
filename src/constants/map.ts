@@ -22,7 +22,8 @@ export const MAX_RESULTS = {
     VENUES_FOR_MIDPOINT: 10,
 } as const;
 
-export const MAX_PARTICIPANTS = 5;
+/** The user plus up to three others. */
+export const MAX_PARTICIPANTS = 4;
 
 export const PARTICIPANT_COLORS = [
     '#4A80F0', // blue (user)

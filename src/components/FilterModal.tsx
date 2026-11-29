@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
     View,
     Text,
@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontAwesome } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SHEET_SAFE_AREA_EDGES } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SHEET_SAFE_AREA_EDGES, ACCESSIBILITY_LABELS } from '../constants';
 import { hapticLight } from '../utils';
 
 export interface FilterOptions {
@@ -21,6 +21,8 @@ export interface FilterOptions {
     minReviews: number;
     maxPrice: number; // 1-4
 }
+
+const DEFAULT_FILTERS: FilterOptions = { minRating: 0, minReviews: 0, maxPrice: 4 };
 
 interface FilterModalProps {
     visible: boolean;
@@ -38,59 +40,56 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     const [filters, setFilters] = useState<FilterOptions>(initialFilters);
     const [tempRating, setTempRating] = useState(initialFilters.minRating);
     const [tempPrice, setTempPrice] = useState(initialFilters.maxPrice);
+    const [wasVisible, setWasVisible] = useState(visible);
     const ratingSliderActive = useRef(false);
     const priceSliderActive = useRef(false);
 
-    useEffect(() => {
-        setTempRating(initialFilters.minRating);
-        setTempPrice(initialFilters.maxPrice);
-        setFilters(initialFilters);
-    }, [initialFilters]);
+    // Drafts are discarded on close: each time the modal opens it starts from the applied filters.
+    if (visible !== wasVisible) {
+        setWasVisible(visible);
+        if (visible) {
+            setFilters(initialFilters);
+            setTempRating(initialFilters.minRating);
+            setTempPrice(initialFilters.maxPrice);
+        }
+    }
 
     const handleReset = () => {
         hapticLight();
-        setFilters({
-            minRating: 0,
-            minReviews: 0,
-            maxPrice: 4,
-        });
-        setTempRating(0);
-        setTempPrice(4);
+        setFilters(DEFAULT_FILTERS);
+        setTempRating(DEFAULT_FILTERS.minRating);
+        setTempPrice(DEFAULT_FILTERS.maxPrice);
     };
 
-    const renderStars = (count: number) => {
-        return (
-            <View style={styles.starsContainer}>
-                {[1, 2, 3, 4, 5].map(star => (
-                    <FontAwesome
-                        key={star}
-                        name={star <= count ? 'star' : 'star-o'}
-                        size={20}
-                        color={star <= count ? COLORS.WARNING : COLORS.GRAY_LIGHT}
-                        style={styles.star}
-                    />
-                ))}
-            </View>
-        );
-    };
+    const renderStars = (count: number) => (
+        <View style={styles.starsContainer}>
+            {[1, 2, 3, 4, 5].map(star => (
+                <FontAwesome
+                    key={star}
+                    name={star <= count ? 'star' : 'star-o'}
+                    size={20}
+                    color={star <= count ? COLORS.WARNING : COLORS.GRAY_LIGHT}
+                    style={styles.star}
+                />
+            ))}
+        </View>
+    );
 
-    const renderPriceLevel = (level: number) => {
-        return (
-            <View style={styles.priceLevelContainer}>
-                {[1, 2, 3, 4].map(price => (
-                    <Text
-                        key={price}
-                        style={[
-                            styles.priceSymbol,
-                            { color: price <= level ? COLORS.TEXT : COLORS.GRAY_LIGHT }
-                        ]}
-                    >
-                        $
-                    </Text>
-                ))}
-            </View>
-        );
-    };
+    const renderPriceLevel = (level: number) => (
+        <View style={styles.priceLevelContainer}>
+            {[1, 2, 3, 4].map(price => (
+                <Text
+                    key={price}
+                    style={[
+                        styles.priceSymbol,
+                        { color: price <= level ? COLORS.TEXT : COLORS.GRAY_LIGHT }
+                    ]}
+                >
+                    $
+                </Text>
+            ))}
+        </View>
+    );
 
     return (
         <Modal
@@ -122,6 +121,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                                                 maximumValue={5}
                                                 step={1}
                                                 value={tempRating}
+                                                accessibilityLabel={ACCESSIBILITY_LABELS.MIN_RATING_SLIDER}
                                                 onSlidingStart={() => {
                                                     ratingSliderActive.current = true;
                                                 }}
@@ -146,6 +146,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                                                 maximumValue={5}
                                                 step={1}
                                                 value={tempRating}
+                                                accessibilityLabel={ACCESSIBILITY_LABELS.MIN_RATING_SLIDER}
                                                 onValueChange={(value: number) => {
                                                     setTempRating(value);
                                                 }}
@@ -209,6 +210,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                                                 maximumValue={4}
                                                 step={1}
                                                 value={tempPrice}
+                                                accessibilityLabel={ACCESSIBILITY_LABELS.MAX_PRICE_SLIDER}
                                                 onSlidingStart={() => {
                                                     priceSliderActive.current = true;
                                                 }}
@@ -233,6 +235,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                                                 maximumValue={4}
                                                 step={1}
                                                 value={tempPrice}
+                                                accessibilityLabel={ACCESSIBILITY_LABELS.MAX_PRICE_SLIDER}
                                                 onValueChange={(value: number) => {
                                                     setTempPrice(value);
                                                 }}
@@ -399,10 +402,10 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     textInputError: {
-        borderColor: COLORS.ERROR || '#FF3B30',
+        borderColor: COLORS.ERROR,
     },
     errorText: {
-        color: COLORS.ERROR || '#FF3B30',
+        color: COLORS.ERROR,
         fontSize: FONT_SIZES.MEDIUM,
         marginTop: 5,
     },

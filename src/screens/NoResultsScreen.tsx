@@ -3,14 +3,35 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SCREEN_SAFE_AREA_EDGES } from '../constants';
+import {
+    COLORS,
+    SPACING,
+    FONT_SIZES,
+    BORDER_RADIUS,
+    SCREEN_SAFE_AREA_EDGES,
+    ERROR_MESSAGES,
+    ACTION_LABELS,
+    NO_RESULTS_COPY,
+} from '../constants';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { isKnownErrorMessage } from '../utils';
 
 type NoResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'NoResults'>;
 
+const NO_RESULTS_MESSAGES: ReadonlySet<string> = new Set([
+    ERROR_MESSAGES.NO_VENUES_FOUND,
+    ERROR_MESSAGES.NO_PLACES_FOUND,
+    ERROR_MESSAGES.NO_PLACES_FOUND_GENERIC,
+]);
+
 export const NoResultsScreen = ({ navigation, route }: NoResultsScreenProps) => {
     const { errorMessage } = route.params;
+    // Only app messages are shown; anything else falls back to the generic empty-search text.
+    const message = errorMessage && isKnownErrorMessage(errorMessage) ? errorMessage : ERROR_MESSAGES.NO_VENUES_FOUND;
+    const isEmptySearch = NO_RESULTS_MESSAGES.has(message);
+    const actionLabel = isEmptySearch ? ACTION_LABELS.RETURN_TO_SEARCH : ACTION_LABELS.TRY_AGAIN;
 
+    // popTo returns to the existing Home, so the participants and settings are still filled in.
     const handleGoBack = () => {
         navigation.popTo('Home');
     };
@@ -19,16 +40,28 @@ export const NoResultsScreen = ({ navigation, route }: NoResultsScreenProps) => 
         <ErrorBoundary>
         <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
             <View style={styles.content}>
-                <Text style={styles.title}>No Results Found</Text>
-                <Text style={styles.message}>{errorMessage || "No venues found near the midpoint."}</Text>
-                <Text style={styles.suggestion}>Please try:</Text>
-                <View style={styles.bulletPoints}>
-                    <Text style={styles.bulletPoint}>• Selecting different venue categories</Text>
-                    <Text style={styles.bulletPoint}>• Changing your travel mode</Text>
-                    <Text style={styles.bulletPoint}>• Searching with different locations</Text>
-                </View>
-                <TouchableOpacity style={styles.button} onPress={handleGoBack}>
-                    <Text style={styles.buttonText}>Return to Search</Text>
+                <Text style={styles.title} accessibilityRole="header">
+                    {isEmptySearch ? NO_RESULTS_COPY.TITLE : NO_RESULTS_COPY.ERROR_TITLE}
+                </Text>
+                <Text style={styles.message}>{message}</Text>
+                {isEmptySearch && (
+                    <>
+                        <Text style={styles.suggestion}>{NO_RESULTS_COPY.SUGGESTION}</Text>
+                        <View style={styles.bulletPoints}>
+                            {NO_RESULTS_COPY.TIPS.map((tip) => (
+                                <Text key={tip} style={styles.bulletPoint}>{`• ${tip}`}</Text>
+                            ))}
+                        </View>
+                    </>
+                )}
+                <TouchableOpacity
+                    style={styles.button}
+                    onPress={handleGoBack}
+                    accessibilityRole="button"
+                    accessibilityLabel={actionLabel}
+                    accessibilityHint={NO_RESULTS_COPY.TRY_AGAIN_HINT}
+                >
+                    <Text style={styles.buttonText}>{actionLabel}</Text>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
@@ -52,31 +85,33 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         marginBottom: SPACING.LARGE,
         textAlign: 'center',
+        color: COLORS.TEXT,
     },
     message: {
         fontSize: FONT_SIZES.LARGE,
         textAlign: 'center',
-        marginBottom: 20,
+        marginBottom: SPACING.LARGE,
         color: COLORS.TEXT_SECONDARY,
     },
     suggestion: {
         fontSize: FONT_SIZES.LARGE,
         fontWeight: 'bold',
-        marginBottom: 10,
+        marginBottom: SPACING.SMALL,
+        color: COLORS.TEXT,
     },
     bulletPoints: {
         alignSelf: 'flex-start',
-        marginBottom: 30,
+        marginBottom: SPACING.XL,
     },
     bulletPoint: {
         fontSize: FONT_SIZES.LARGE,
-        marginBottom: 5,
+        marginBottom: SPACING.XS,
         color: COLORS.TEXT_SECONDARY,
     },
     button: {
-        backgroundColor: COLORS.PRIMARY,
-        paddingVertical: 12,
-        paddingHorizontal: 30,
+        backgroundColor: COLORS.PRIMARY_STRONG,
+        paddingVertical: SPACING.MEDIUM,
+        paddingHorizontal: SPACING.XL,
         borderRadius: BORDER_RADIUS.MEDIUM,
     },
     buttonText: {
@@ -84,4 +119,4 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.LARGE,
         fontWeight: 'bold',
     },
-}); 
+});

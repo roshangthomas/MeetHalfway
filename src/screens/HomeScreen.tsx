@@ -15,36 +15,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationInput } from '../components/LocationInput';
 import { TravelModePicker } from '../components/TravelModePicker';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { OfflineNotice } from '../components/OfflineNotice';
-import {
-    getCurrentLocation,
-    getLastKnownLocation,
-    getLocationFromCache,
-    saveLocationToCache,
-} from '../services/location';
 import { useMeetingSearch } from '../hooks/useMeetingSearch';
-import { Location, TravelMode, PlaceCategory, RootStackParamList } from '../types';
+import { TravelMode, PlaceCategory, RootStackParamList } from '../types';
 import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, MAX_PARTICIPANTS, PARTICIPANT_COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
+import { ERROR_MESSAGES, PARTICIPANT_COLORS, SCREEN_SAFE_AREA_EDGES, COLORS, INFO_MESSAGES, ACTION_LABELS, ACCESSIBILITY_HINTS } from '../constants';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { LoadingOverlay } from '../components/LoadingOverlay';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as ExpoLocation from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../constants';
-import { useLocationPermission } from '../hooks/useLocationPermission';
+import { useUserLocation } from '../hooks/useUserLocation';
+import { useParticipants } from '../hooks/useParticipants';
 import { formatAddressForDisplay, logger, hapticMedium, hapticLight } from '../utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import StaticMapPreview from '../components/StaticMapPreview';
 
 type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
-
-interface ParticipantEntry {
-    address: string;
-    placeId: string | null;
-    /** Autocomplete session token of the selected prediction; consumed by the search. */
-    sessionToken: string | null;
-}
 
 const STORAGE_KEYS = {
     TRAVEL_MODE: '@meethalfway/travelMode',
@@ -56,23 +41,28 @@ if (Platform.OS === 'android') {
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => {
-    const [participants, setParticipants] = useState<ParticipantEntry[]>([
-        { address: '', placeId: null, sessionToken: null },
-    ]);
-    const [userAddress, setUserAddress] = useState<string | null>(null);
-    const [userLocation, setUserLocation] = useState<Location | null>(null);
+    const {
+        participants,
+        add: addParticipantEntry,
+        remove: removeParticipantEntry,
+        update: updateParticipant,
+        canAdd: canAddParticipant,
+        isComplete: allParticipantsHaveAddress,
+    } = useParticipants();
+    const {
+        status: locationStatus,
+        location: userLocation,
+        address: userAddress,
+        error: locationError,
+        permissionStatus,
+        retry: retryLocation,
+        setUserLocation,
+        requestPreciseLocation,
+    } = useUserLocation();
     const { isSearching: loading, search: runMeetingSearch, cancel: cancelSearch } = useMeetingSearch();
-    const [locationLoading, setLocationLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [travelMode, setTravelMode] = useState<TravelMode>('driving');
     const [selectedCategories, setSelectedCategories] = useState<PlaceCategory[]>(['restaurant']);
-
-    const {
-        permissionStatus,
-        setPermissionStatus,
-        checkPermission,
-        promptForPreciseLocation,
-    } = useLocationPermission();
 
     const scrollViewRef = useRef<ScrollViewInstance>(null);
     const preferencesLoaded = useRef(false);
@@ -120,120 +110,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         });
     }, [selectedCategories]);
 
+    // A location chosen on ChangeLocation / LocationPermission wins over any later device fix.
     useEffect(() => {
-        if (route.params?.newLocation && route.params?.newAddress) {
-            setUserLocation(route.params.newLocation);
-            setUserAddress(route.params.newAddress);
+        const { newLocation, newAddress } = route.params ?? {};
+        if (newLocation && newAddress) {
+            setUserLocation(newLocation, newAddress === INFO_MESSAGES.CURRENT_LOCATION ? null : newAddress);
             navigation.setParams({ newLocation: undefined, newAddress: undefined });
         }
-    }, [route.params?.newLocation, route.params?.newAddress, navigation]);
+    }, [route.params, navigation, setUserLocation]);
 
     useEffect(() => {
-        const checkLocationServices = async () => {
-            if ((route.params?.newLocation && route.params?.newAddress) || userAddress) {
-                setLocationLoading(false);
-                return;
-            }
-
-            const enabled = await ExpoLocation.hasServicesEnabledAsync();
-
-            if (!enabled) {
-                setPermissionStatus('denied');
-                setLocationLoading(false);
-                navigation.reset({
-                    index: 0,
-                    routes: [{ name: 'LocationPermission' }],
-                });
-            } else {
-                getUserLocation();
-            }
-        };
-
-        checkLocationServices();
-    }, [navigation, route.params?.newLocation, route.params?.newAddress, userAddress]);
-
-    const getUserLocation = async () => {
-        if (userAddress) {
-            setLocationLoading(false);
-            return;
+        if (locationStatus === 'denied') {
+            navigation.reset({ index: 0, routes: [{ name: 'LocationPermission' }] });
         }
+    }, [locationStatus, navigation]);
 
-        setLocationLoading(true);
-        try {
-            const status = await checkPermission();
-
-            if (status === 'denied') {
-                setLocationLoading(false);
-                navigation.reset({
-                    index: 0,
-                    routes: [{ name: 'LocationPermission' }],
-                });
-                throw new Error(ERROR_MESSAGES.LOCATION_PERMISSION_DENIED);
-            }
-
-            let quickLocation: Location | null = null;
-
-            // Tier 1: OS-level cached location (instant)
-            quickLocation = await getLastKnownLocation();
-            if (quickLocation) {
-                logger.info('Startup: using OS cached location');
-            }
-
-            // Tier 2: AsyncStorage persisted location (fast)
-            if (!quickLocation) {
-                quickLocation = await getLocationFromCache();
-                if (quickLocation) {
-                    logger.info('Startup: using AsyncStorage cached location');
-                }
-            }
-
-            // Tier 3: Fresh GPS with low accuracy + 5s timeout (quick fix)
-            if (!quickLocation) {
-                try {
-                    quickLocation = await getCurrentLocation(status, false, 5000);
-                    logger.info('Startup: using fresh low-timeout GPS location');
-                } catch {
-                    logger.warn('Startup: quick GPS fix failed');
-                }
-            }
-
-            if (quickLocation) {
-                // Show cached/quick location immediately
-                setUserLocation(quickLocation);
-                setLocationLoading(false);
-                setError(null);
-
-                // Background refresh: balanced accuracy, default timeout
-                getCurrentLocation(status, false).then((freshLocation) => {
-                    setUserLocation(freshLocation);
-                    saveLocationToCache(freshLocation).catch(() => {});
-                }).catch((err) => {
-                    logger.warn('Background location refresh failed:', err);
-                });
-            } else {
-                // No cached location at all — wait for fresh GPS (default timeout)
-                const freshLocation = await getCurrentLocation(status, false);
-                setUserLocation(freshLocation);
-                saveLocationToCache(freshLocation).catch(() => {});
-                setError(null);
-            }
-        } catch (err) {
-            logger.error('Failed to get user location:', err);
-            if (err instanceof Error && err.message === ERROR_MESSAGES.LOCATION_PERMISSION_DENIED) {
-                setPermissionStatus('denied');
-                if (!userAddress) {
-                    navigation.reset({
-                        index: 0,
-                        routes: [{ name: 'LocationPermission' }],
-                    });
-                    setError(err.message);
-                }
-            } else {
-                setError(err instanceof Error ? err.message : ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE);
-            }
-        } finally {
-            setLocationLoading(false);
-        }
+    const handleEnterLocationManually = () => {
+        navigation.navigate('ChangeLocation', { previousLocation: null, previousAddress: '' });
     };
 
     const handleChangeLocation = () => {
@@ -243,26 +136,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         });
     };
 
-    const updateParticipant = (index: number, updates: Partial<ParticipantEntry>) => {
-        setParticipants(prev => {
-            const next = [...prev];
-            next[index] = { ...next[index], ...updates };
-            return next;
-        });
-    };
-
     const addParticipant = () => {
-        if (participants.length < MAX_PARTICIPANTS - 1) {
-            hapticLight();
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            setParticipants(prev => [...prev, { address: '', placeId: null, sessionToken: null }]);
-        }
-    };
-
-    const removeParticipant = (index: number) => {
+        if (!canAddParticipant) return;
         hapticLight();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        setParticipants(prev => prev.filter((_, i) => i !== index));
+        addParticipantEntry();
+    };
+
+    const removeParticipant = (id: string) => {
+        hapticLight();
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        removeParticipantEntry(id);
     };
 
     const handleSearch = async () => {
@@ -278,7 +162,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
 
         setError(null);
         const pendingSearch = runMeetingSearch({
-            user: { location: userLocation, address: userAddress || 'Current Location' },
+            user: { location: userLocation, address: userAddress || INFO_MESSAGES.CURRENT_LOCATION },
             others: participants.map((p, i) => ({
                 name: participants.length === 1 ? 'Them' : `Them ${i + 1}`,
                 address: p.address,
@@ -290,7 +174,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         });
         // The search now owns these tokens (its place lookups end their sessions): never resend
         // them, whatever the outcome, including a cancel.
-        setParticipants(prev => prev.map(p => ({ ...p, sessionToken: null })));
+        participants.forEach(p => updateParticipant(p.id, { sessionToken: null }));
         const result = await pendingSearch;
         // null: cancelled or replaced by a newer search, so leave the screen alone.
         if (!result) {
@@ -311,14 +195,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         }
     };
 
-    const handlePreciseLocationPrompt = () => {
-        promptForPreciseLocation((location) => {
-            setUserLocation(location);
-        });
-    };
-
-    const allParticipantsHaveAddress = participants.every(p => p.address.trim().length > 0);
-
     return (
         <ErrorBoundary>
             <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
@@ -326,7 +202,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                     visible={loading}
                     onTimeout={cancelSearch}
                 />
-                <OfflineNotice />
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     style={styles.keyboardAvoidingContainer}
@@ -338,7 +213,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                         keyboardShouldPersistTaps="handled"
                         contentContainerStyle={styles.scrollViewContent}
                     >
-                        {locationLoading && !userLocation ? (
+                        {locationStatus === 'loading' && !userLocation ? (
                             <View style={styles.mapLoadingContainer}>
                                 <ActivityIndicator size="small" color={COLORS.PRIMARY} />
                             </View>
@@ -347,10 +222,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                         ) : null}
 
                         <View style={styles.content}>
-                            {permissionStatus === 'limited' && Platform.OS === 'android' && (
+                            {permissionStatus === 'limited' && Platform.OS === 'android' && !userAddress && (
                                 <TouchableOpacity
                                     style={styles.warningBanner}
-                                    onPress={handlePreciseLocationPrompt}
+                                    onPress={requestPreciseLocation}
                                 >
                                     <Ionicons name="warning-outline" size={18} color={COLORS.PRIMARY} />
                                     <Text style={styles.warningText}>
@@ -361,7 +236,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                             )}
 
                             <View style={styles.routeCard}>
-                                {locationLoading && !userLocation && (
+                                {locationStatus === 'loading' && !userLocation && (
                                     <View style={styles.routeCardLoading}>
                                         <View style={styles.routeRow}>
                                             <View style={styles.routeDotContainer}>
@@ -369,7 +244,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                             </View>
                                             <View style={styles.routeInputArea}>
                                                 <ActivityIndicator size="small" color={COLORS.PRIMARY} />
-                                                <Text style={styles.routeLoadingText}>Detecting location...</Text>
+                                                <Text style={styles.routeLoadingText}>{INFO_MESSAGES.DETECTING_LOCATION}</Text>
                                             </View>
                                         </View>
                                         <View style={styles.routeConnector}>
@@ -383,6 +258,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                             </View>
                                             <View style={[styles.routeInputPlaceholder, { backgroundColor: COLORS.GRAY_LIGHT }]} />
                                         </View>
+                                    </View>
+                                )}
+
+                                {locationStatus === 'unavailable' && !userLocation && (
+                                    <View>
+                                        <Text style={styles.error}>{locationError}</Text>
+                                        <TouchableOpacity
+                                            style={styles.button}
+                                            onPress={retryLocation}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={ACTION_LABELS.TRY_AGAIN}
+                                            accessibilityHint={ACCESSIBILITY_HINTS.RETRY_LOCATION}
+                                        >
+                                            <Text style={styles.buttonText}>{ACTION_LABELS.TRY_AGAIN}</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[styles.button, styles.secondaryButton]}
+                                            onPress={handleEnterLocationManually}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={ACTION_LABELS.ENTER_LOCATION_MANUALLY}
+                                            accessibilityHint={ACCESSIBILITY_HINTS.ENTER_LOCATION_MANUALLY}
+                                        >
+                                            <Text style={styles.secondaryButtonText}>{ACTION_LABELS.ENTER_LOCATION_MANUALLY}</Text>
+                                        </TouchableOpacity>
                                     </View>
                                 )}
 
@@ -401,14 +300,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                                 accessibilityHint="Tap to change your starting location"
                                             >
                                                 <Text style={styles.routeLocationText} numberOfLines={1} ellipsizeMode="tail">
-                                                    {formatAddressForDisplay(userAddress || "Current Location")}
+                                                    {formatAddressForDisplay(userAddress || INFO_MESSAGES.CURRENT_LOCATION)}
                                                 </Text>
                                                 <Text style={styles.routeChangeText}>Change</Text>
                                             </TouchableOpacity>
                                         </View>
 
                                         {participants.map((participant, index) => (
-                                            <React.Fragment key={index}>
+                                            <React.Fragment key={participant.id}>
                                                 <View style={styles.routeConnector}>
                                                     <View style={styles.routeDotSmall} />
                                                     <View style={styles.routeDotSmall} />
@@ -424,10 +323,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                                             <LocationInput
                                                                 value={participant.address}
                                                                 onChangeText={(text) => {
-                                                                    updateParticipant(index, { address: text, placeId: null, sessionToken: null });
+                                                                    updateParticipant(participant.id, { address: text, placeId: null, sessionToken: null });
                                                                 }}
                                                                 onPlaceSelected={(placeId, description, sessionToken) => {
-                                                                    updateParticipant(index, { placeId, address: description, sessionToken });
+                                                                    updateParticipant(participant.id, { placeId, address: description, sessionToken });
                                                                 }}
                                                                 placeholder="Enter location..."
                                                                 userLocation={userLocation}
@@ -436,7 +335,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                                         {participants.length > 1 && (
                                                             <TouchableOpacity
                                                                 style={styles.removeParticipantButton}
-                                                                onPress={() => removeParticipant(index)}
+                                                                onPress={() => removeParticipant(participant.id)}
                                                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                                                 accessibilityLabel={`Remove participant ${index + 1}`}
                                                                 accessibilityRole="button"
@@ -450,7 +349,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                             </React.Fragment>
                                         ))}
 
-                                        {participants.length < MAX_PARTICIPANTS - 1 && (
+                                        {canAddParticipant && (
                                             <TouchableOpacity
                                                 style={styles.addParticipantButton}
                                                 onPress={addParticipant}
@@ -501,9 +400,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
                                 </View>
                             )}
 
-                            {(error || permissionStatus === 'denied') && (
+                            {error && (
                                 <Text style={styles.error}>
-                                    {error || ERROR_MESSAGES.LOCATION_PERMISSION_DENIED}
+                                    {error}
                                 </Text>
                             )}
                         </View>

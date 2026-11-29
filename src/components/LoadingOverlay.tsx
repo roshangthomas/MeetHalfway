@@ -1,64 +1,81 @@
-import React, { useRef, useEffect, useState } from 'react';
-import { StyleSheet, View, Text, Dimensions, Platform, Animated, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, Platform, Animated, TouchableOpacity } from 'react-native';
 import LottieView from 'lottie-react-native';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
+import {
+    ACCESSIBILITY_LABELS,
+    ACTION_LABELS,
+    BORDER_RADIUS,
+    COLORS,
+    FONT_SIZES,
+    INFO_MESSAGES,
+    SPACING,
+} from '../constants';
 
 const TIMEOUT_MS = 30000;
+const FADE_IN_MS = 200;
+const FADE_OUT_MS = 150;
+const ANIMATION_SIZE = 200;
 
 interface LoadingOverlayProps {
     visible: boolean;
     onTimeout?: () => void;
 }
 
-export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ visible, onTimeout }) => {
-    const opacity = useRef(new Animated.Value(0)).current;
+/** Mounted only while visible, so the animation stops and the timeout restarts on every show. */
+const LoadingContent: React.FC<Pick<LoadingOverlayProps, 'onTimeout'>> = ({ onTimeout }) => {
     const [hasTimedOut, setHasTimedOut] = useState(false);
 
     useEffect(() => {
-        Animated.timing(opacity, {
-            toValue: visible ? 1 : 0,
-            duration: visible ? 200 : 150,
-            useNativeDriver: true,
-        }).start();
-    }, [visible, opacity]);
-
-    useEffect(() => {
-        if (!visible) {
-            setHasTimedOut(false);
-            return;
-        }
-
-        const timer = setTimeout(() => {
-            setHasTimedOut(true);
-        }, TIMEOUT_MS);
-
+        const timer = setTimeout(() => setHasTimedOut(true), TIMEOUT_MS);
         return () => clearTimeout(timer);
-    }, [visible]);
+    }, []);
 
     return (
-        <Animated.View
-            style={[styles.container, { opacity }]}
-            pointerEvents={visible ? 'auto' : 'none'}
-        >
+        <>
             <LottieView
                 source={require('../assets/animations/car-loading.json')}
                 autoPlay
                 loop
                 style={styles.animation}
             />
-            <Text style={styles.text}>
-                {hasTimedOut ? 'Taking longer than expected...' : 'Sit tight, finding some recs'}
+            <Text style={styles.text} accessibilityLiveRegion="polite">
+                {hasTimedOut ? INFO_MESSAGES.SEARCH_TAKING_LONGER : INFO_MESSAGES.SEARCH_IN_PROGRESS}
             </Text>
             {hasTimedOut && onTimeout && (
                 <TouchableOpacity
                     style={styles.cancelButton}
                     onPress={onTimeout}
-                    accessibilityLabel="Cancel search"
+                    accessibilityLabel={ACCESSIBILITY_LABELS.CANCEL_SEARCH}
                     accessibilityRole="button"
                 >
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                    <Text style={styles.cancelButtonText}>{ACTION_LABELS.CANCEL}</Text>
                 </TouchableOpacity>
             )}
+        </>
+    );
+};
+
+export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ visible, onTimeout }) => {
+    const [opacity] = useState(() => new Animated.Value(0));
+
+    useEffect(() => {
+        Animated.timing(opacity, {
+            toValue: visible ? 1 : 0,
+            duration: visible ? FADE_IN_MS : FADE_OUT_MS,
+            useNativeDriver: true,
+        }).start();
+    }, [visible, opacity]);
+
+    return (
+        <Animated.View
+            testID="loading-overlay"
+            style={[styles.container, { opacity }]}
+            pointerEvents={visible ? 'auto' : 'none'}
+            accessibilityElementsHidden={!visible}
+            importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+            accessibilityViewIsModal={visible}
+        >
+            {visible && <LoadingContent onTimeout={onTimeout} />}
         </Animated.View>
     );
 };
@@ -77,8 +94,8 @@ const styles = StyleSheet.create({
         elevation: Platform.OS === 'android' ? 9999 : undefined,
     },
     animation: {
-        width: 200,
-        height: 200,
+        width: ANIMATION_SIZE,
+        height: ANIMATION_SIZE,
     },
     text: {
         marginTop: SPACING.LARGE,
@@ -90,7 +107,7 @@ const styles = StyleSheet.create({
         marginTop: SPACING.LARGE,
         paddingVertical: SPACING.MEDIUM,
         paddingHorizontal: SPACING.XL,
-        backgroundColor: COLORS.PRIMARY,
+        backgroundColor: COLORS.PRIMARY_STRONG,
         borderRadius: BORDER_RADIUS.MEDIUM,
     },
     cancelButtonText: {

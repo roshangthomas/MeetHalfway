@@ -1,4 +1,4 @@
-export { openLocationSettings } from './settings';
+export { openLocationSettings, openDeviceLocationSettings } from './settings';
 export { formatAddressForDisplay, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
 export { logger } from './logger';
 export {

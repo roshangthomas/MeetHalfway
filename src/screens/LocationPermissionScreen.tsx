@@ -5,11 +5,8 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
-  Linking,
-  Alert,
   StyleSheet,
   AppState,
-  Keyboard,
   KeyboardAvoidingView,
   Dimensions
 } from 'react-native';
@@ -20,11 +17,13 @@ import { styles } from '../styles/App.styles';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { LoadingOverlay } from '../components/LoadingOverlay';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { RootStackParamList, Location as LocationType } from '../types';
+import { RootStackParamList } from '../types';
 import { ERROR_MESSAGES, COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { Ionicons } from '@expo/vector-icons';
-import { logger } from '../utils';
+import { logger, toUserMessage } from '../utils';
 import { resolveLocation } from '../services/geocoding';
+import { useLocationPermission } from '../hooks/useLocationPermission';
+import { useKeyboardVerticalOffset } from '../hooks/useKeyboardVerticalOffset';
 
 type LocationPermissionScreenProps = NativeStackScreenProps<RootStackParamList, 'LocationPermission'>;
 
@@ -38,6 +37,8 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
   const [currentStep, setCurrentStep] = useState(1);
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const inputContainerRef = useRef<ViewInstance>(null);
+  const { openSettings } = useLocationPermission();
+  const keyboardVerticalOffset = useKeyboardVerticalOffset();
 
   useEffect(() => {
     if (settingsOpened) {
@@ -70,12 +71,9 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
     }, 100);
   };
 
+  // Device Location Services settings when they are off, otherwise this app's permission settings.
   const openLocationSettings = () => {
-    if (Platform.OS === 'ios') {
-      Linking.openURL('app-settings:');
-    } else {
-      Linking.openSettings();
-    }
+    openSettings();
     setSettingsOpened(true);
   };
 
@@ -88,7 +86,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
 
   const handleUserAddressSubmit = async () => {
     if (!userAddress.trim()) {
-      setError('Please enter your location');
+      setError(ERROR_MESSAGES.ENTER_YOUR_LOCATION);
       return;
     }
 
@@ -114,7 +112,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
 
     } catch (error) {
       logger.error('Failed to geocode user address:', error);
-      setError(error instanceof Error ? error.message : ERROR_MESSAGES.GEOCODING_FAILED);
+      setError(toUserMessage(error, ERROR_MESSAGES.GEOCODING_FAILED));
     } finally {
       setLoading(false);
     }
@@ -147,7 +145,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
               onPress={() => setCurrentStep(2)}
             >
               <Text style={localStyles.textLinkText}>
-                I've already enabled location
+                I&apos;ve already enabled location
               </Text>
             </TouchableOpacity>
           </View>
@@ -196,7 +194,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
+          keyboardVerticalOffset={keyboardVerticalOffset}
         >
           <ScrollView
             ref={scrollViewRef}
@@ -211,7 +209,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
             </View>
 
             <Text style={localStyles.explanationText}>
-              We need your location to find places that are halfway between you and your friend's location.
+              We need your location to find places that are halfway between you and your friend&apos;s location.
             </Text>
 
             {renderStepContent()}
@@ -345,13 +343,6 @@ const localStyles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 6,
   },
-  helperText: {
-    fontSize: 13,
-    color: COLORS.TEXT_SECONDARY,
-    marginBottom: 12,
-    textAlign: 'center',
-    fontStyle: 'italic',
-  },
   textLink: {
     alignSelf: 'center',
     padding: 6,
@@ -389,13 +380,6 @@ const localStyles = StyleSheet.create({
     color: COLORS.TEXT,
     marginBottom: SPACING.SMALL,
     textAlign: 'center',
-  },
-  headerSubtitle: {
-    fontSize: FONT_SIZES.MEDIUM,
-    color: COLORS.TEXT_SECONDARY,
-    textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: SPACING.MEDIUM,
   },
   explanationText: {
     fontSize: FONT_SIZES.MEDIUM,

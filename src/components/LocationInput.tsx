@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useEffectEvent, useRef } from 'react';
 import {
     StyleSheet,
     View,
@@ -26,6 +26,16 @@ interface LocationInputProps {
     userLocation?: { latitude: number; longitude: number } | null;
 }
 
+const DEBOUNCE_MS = 300;
+const MIN_QUERY_LENGTH = 3;
+/** Lets a tap on a prediction land before the dropdown closes on blur. */
+const BLUR_CLOSE_DELAY_MS = 100;
+
+/** Text the user typed. A new object per keystroke, so retyping the same text still searches. */
+interface Query {
+    text: string;
+}
+
 export const LocationInput: React.FC<LocationInputProps> = ({
     value,
     onChangeText,
@@ -35,66 +45,80 @@ export const LocationInput: React.FC<LocationInputProps> = ({
     userLocation,
 }) => {
     const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
-    const [showPredictions, setShowPredictions] = useState(false);
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    // Only typed text is searched. Values set by the parent (a selection, a prefill, or another
+    // participant's address after a row is reused) never fetch or open the dropdown.
+    const [query, setQuery] = useState<Query | null>(null);
+    const debouncedQuery = useDebounce(query, DEBOUNCE_MS);
     const inputRef = useRef<TextInputInstance>(null);
-    const selectionMadeRef = useRef(false);
     const sessionTokenRef = useRef(generateSessionToken());
+    // Bumped whenever earlier requests become stale (new request, selection, clear, blur, unmount).
+    const requestIdRef = useRef(0);
+    const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const debouncedValue = useDebounce(value, 300);
+    const closeDropdown = () => {
+        requestIdRef.current += 1;
+        setQuery(null);
+        setIsDropdownOpen(false);
+        setPredictions([]);
+    };
+
+    // Reads the latest userLocation without making it a reason to refetch.
+    const fetchPredictions = useEffectEvent(async (text: string) => {
+        requestIdRef.current += 1;
+        const requestId = requestIdRef.current;
+        try {
+            const results = await getPlacePredictions(text, {
+                sessionToken: sessionTokenRef.current,
+                bias: userLocation ?? null,
+            });
+            if (requestId !== requestIdRef.current) return;
+            setPredictions(results.slice(0, MAX_RESULTS.PREDICTIONS));
+            setIsDropdownOpen(results.length > 0);
+        } catch (error) {
+            if (requestId !== requestIdRef.current) return;
+            logger.error('Failed to fetch place predictions:', error);
+            setPredictions([]);
+            setIsDropdownOpen(false);
+        }
+    });
 
     useEffect(() => {
-        if (selectionMadeRef.current) {
-            selectionMadeRef.current = false;
-            return;
+        if (debouncedQuery) {
+            fetchPredictions(debouncedQuery.text);
         }
+    }, [debouncedQuery]);
 
-        let cancelled = false;
+    useEffect(() => () => {
+        requestIdRef.current += 1;
+        if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    }, []);
 
-        const fetchPredictions = async () => {
-            if (debouncedValue && debouncedValue.length > 2) {
-                try {
-                    const results = await getPlacePredictions(debouncedValue, {
-                        sessionToken: sessionTokenRef.current,
-                        bias: userLocation ?? null,
-                    });
-                    if (cancelled) return;
-                    setPredictions(results.slice(0, MAX_RESULTS.PREDICTIONS));
-                    setShowPredictions(true);
-                } catch (error) {
-                    if (cancelled) return;
-                    logger.error('Failed to fetch place predictions:', error);
-                    setPredictions([]);
-                    setShowPredictions(false);
-                }
-            } else {
-                setPredictions([]);
-                setShowPredictions(false);
-            }
-        };
+    const handleChangeText = (text: string) => {
+        onChangeText(text);
+        if (text.trim().length < MIN_QUERY_LENGTH) {
+            closeDropdown();
+        } else {
+            setQuery({ text });
+        }
+    };
 
-        fetchPredictions();
-
-        return () => { cancelled = true; };
-    }, [debouncedValue, userLocation]);
-
-    const clearAllDropdowns = () => {
-        selectionMadeRef.current = true;
-        setShowPredictions(false);
-        setPredictions([]);
+    const handleSelectPrediction = (prediction: PlacePrediction) => {
+        closeDropdown();
+        onChangeText(prediction.description);
+        onPlaceSelected?.(prediction.place_id, prediction.description, sessionTokenRef.current);
         sessionTokenRef.current = generateSessionToken();
         Keyboard.dismiss();
     };
 
-    const handleSelectPrediction = (prediction: PlacePrediction) => {
-        onChangeText(prediction.description);
-        onPlaceSelected?.(prediction.place_id, prediction.description, sessionTokenRef.current);
-        clearAllDropdowns();
+    const handleFocus = () => {
+        if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+        onInputFocus?.();
     };
 
-    const handleFocus = () => {
-        if (onInputFocus) {
-            onInputFocus();
-        }
+    const handleBlur = () => {
+        if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = setTimeout(closeDropdown, BLUR_CLOSE_DELAY_MS);
     };
 
     return (
@@ -104,24 +128,15 @@ export const LocationInput: React.FC<LocationInputProps> = ({
                     ref={inputRef}
                     style={styles.input}
                     value={value || ''}
-                    onChangeText={(text) => {
-                        selectionMadeRef.current = false;
-                        onChangeText(text);
-                    }}
+                    onChangeText={handleChangeText}
                     placeholder={placeholder}
                     placeholderTextColor={COLORS.TEXT_SECONDARY}
                     onFocus={handleFocus}
-                    onBlur={() => {
-                        setTimeout(() => {
-                            if (!selectionMadeRef.current) {
-                                setShowPredictions(false);
-                            }
-                        }, 100);
-                    }}
+                    onBlur={handleBlur}
                 />
             </View>
 
-            {showPredictions && predictions.length > 0 && !selectionMadeRef.current && (
+            {isDropdownOpen && predictions.length > 0 && (
                 <View style={styles.predictionsContainer}>
                     <ScrollView
                         keyboardShouldPersistTaps="always"
@@ -134,6 +149,7 @@ export const LocationInput: React.FC<LocationInputProps> = ({
                                 style={styles.predictionItem}
                                 onPress={() => handleSelectPrediction(prediction)}
                                 activeOpacity={0.7}
+                                accessibilityRole="button"
                             >
                                 <Text style={styles.predictionText}>
                                     {prediction.description}
