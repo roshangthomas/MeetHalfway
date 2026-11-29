@@ -1,8 +1,8 @@
 import { CACHE_TTL, ENDPOINTS, googleMapsClient } from '../api/client';
-import { createAppError, isFatalApiError } from '../api/apiErrors';
+import { appErrorFromFailure, createAppError, isFatalApiError } from '../api/apiErrors';
 import { Location, ParticipantTravel, TravelMode } from '../types';
 import { DistanceMatrixElement, isDistanceMatrixResponse } from '../types/api';
-import { isAppError } from '../utils/errors';
+import { AppError } from '../utils/errors';
 import { logger } from '../utils/logger';
 
 /** Legacy Distance Matrix limits: ≤ 25 origins, ≤ 25 destinations, ≤ 100 elements per request. */
@@ -77,6 +77,8 @@ const chunk = <T>(items: T[], size: number): T[][] =>
  * Travel from every origin to every venue, as `result[venueIndex][originIndex]`.
  * A failed element or a failed request yields null travel for the affected venues; a rejected
  * key, exhausted quota or cancellation is rethrown because no other request can succeed.
+ * When every request fails, the last failure is rethrown: results with no travel data at all
+ * would hide the problem (e.g. being offline) behind a list of unranked venues.
  */
 export async function getBatchTravelInfo(
     origins: Location[],
@@ -93,6 +95,8 @@ export async function getBatchTravelInfo(
     }
 
     let completed = 0;
+    let failedBatches = 0;
+    let lastFailure: AppError | null = null;
     const batches = chunk(venues, destinationsPerRequest(origins.length));
     const results = await Promise.all(
         batches.map(async (batch) => {
@@ -103,7 +107,9 @@ export async function getBatchTravelInfo(
                 if (isFatalApiError(error)) {
                     throw error;
                 }
-                logger.warn(`Distance Matrix batch failed: ${isAppError(error) ? error.code : 'UNKNOWN'}`);
+                lastFailure = appErrorFromFailure(error);
+                failedBatches += 1;
+                logger.warn(`Distance Matrix batch failed: ${lastFailure.code}`);
                 travel = batch.map(() => origins.map(() => UNKNOWN_TRAVEL));
             }
             completed += batch.length;
@@ -111,5 +117,8 @@ export async function getBatchTravelInfo(
             return travel;
         })
     );
+    if (lastFailure && failedBatches === batches.length) {
+        throw lastFailure;
+    }
     return results.flat();
 }

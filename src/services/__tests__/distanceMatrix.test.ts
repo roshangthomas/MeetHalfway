@@ -116,6 +116,17 @@ describe('getBatchTravelInfo', () => {
         expect(result.slice(25).flat().every((t) => typeof t.minutes === 'number')).toBe(true);
     });
 
+    it.each([['NETWORK'], ['TIMEOUT'], ['SERVER'], ['INVALID_REQUEST']] as const)(
+        'should reject with the %s error when every batch fails',
+        async (code) => {
+            mockGet.mockRejectedValue(createAppError(code));
+            await expect(getBatchTravelInfo(range(4).map(origin), range(30).map(venue), 'driving')).rejects.toMatchObject({
+                code,
+            });
+            expect(mockGet).toHaveBeenCalledTimes(2);
+        }
+    );
+
     it.each([['API_KEY_INVALID'], ['QUOTA_EXCEEDED'], ['CANCELLED']] as const)(
         'should rethrow a %s failure instead of degrading',
         async (code) => {

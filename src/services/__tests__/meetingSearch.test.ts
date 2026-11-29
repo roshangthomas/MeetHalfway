@@ -119,6 +119,40 @@ describe('searchMeetingPlaces', () => {
         await expect(searchMeetingPlaces(input())).resolves.toEqual({ kind: 'error', message });
     });
 
+    it('should report an error, not travel-less results, when every Distance Matrix request fails', async () => {
+        const world = createWorld();
+        installFakeGoogle({
+            ...world,
+            legacy: (endpoint, params) => {
+                if (endpoint === '/distancematrix/json') {
+                    throw createAppError('NETWORK');
+                }
+                return world.legacy(endpoint, params);
+            },
+        });
+        await expect(searchMeetingPlaces(input())).resolves.toEqual({ kind: 'error', message: ERROR_MESSAGES.NETWORK_ERROR });
+    });
+
+    it('should keep results with unknown travel when only some Distance Matrix requests fail', async () => {
+        const venues = Array.from({ length: 40 }, (_, i) => venueAt(`v${i}`, 37.835 + i / 10000));
+        const world = createWorld({ venues });
+        installFakeGoogle({
+            ...world,
+            legacy: (endpoint, params) => {
+                // The search measures 40 venues for 2 people in two requests of 25 and 15.
+                if (endpoint === '/distancematrix/json' && String(params.destinations).split('|').length === 25) {
+                    throw createAppError('TIMEOUT');
+                }
+                return world.legacy(endpoint, params);
+            },
+        });
+        const result = await searchMeetingPlaces(input());
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.restaurants.some((r) => r.maxTimeDifference === null)).toBe(true);
+        expect(result.restaurants.some((r) => r.maxTimeDifference !== null)).toBe(true);
+    });
+
     it('should return empty only after every radius succeeded with nothing', async () => {
         const calls = installFakeGoogle({ ...createWorld(), placesPost: () => ({}) });
         const result = await searchMeetingPlaces(input());
