@@ -1,7 +1,8 @@
-import { StyleSheet, Dimensions, Platform } from 'react-native';
-import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SHADOWS } from '../constants';
+import { StyleSheet, Dimensions } from 'react-native';
+import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
 
-const { width, height } = Dimensions.get('window');
+// Only HomeScreen uses these styles; its map placeholder height still follows the window at import time.
+const { height } = Dimensions.get('window');
 
 export const styles = StyleSheet.create({
     container: {
@@ -16,17 +17,6 @@ export const styles = StyleSheet.create({
         paddingTop: SPACING.LARGE,
     },
 
-    mapContainer: {
-        height: height * 0.18,
-        width: '100%',
-        borderBottomLeftRadius: BORDER_RADIUS.XXL,
-        borderBottomRightRadius: BORDER_RADIUS.XXL,
-        overflow: 'hidden',
-    },
-    map: {
-        width: '100%',
-        height: '100%',
-    },
     mapLoadingContainer: {
         height: height * 0.18,
         width: '100%',
@@ -154,16 +144,6 @@ export const styles = StyleSheet.create({
         fontWeight: '700',
     },
 
-    inputContainer: {
-        marginBottom: 12,
-        width: '100%',
-        zIndex: 998,
-        backgroundColor: COLORS.SURFACE,
-        borderRadius: 20,
-        padding: SPACING.MEDIUM,
-        ...SHADOWS.MEDIUM,
-        elevation: Platform.OS === 'android' ? 998 : 0,
-    },
     error: {
         color: COLORS.ERROR,
         textAlign: 'center',
@@ -186,12 +166,6 @@ export const styles = StyleSheet.create({
         fontSize: FONT_SIZES.LARGE,
         fontWeight: '600',
     },
-    label: {
-        fontSize: FONT_SIZES.LARGE,
-        fontWeight: '600',
-        marginBottom: 6,
-        color: COLORS.TEXT,
-    },
     secondaryButton: {
         backgroundColor: COLORS.SURFACE,
         borderWidth: 1,
@@ -203,61 +177,11 @@ export const styles = StyleSheet.create({
         fontSize: FONT_SIZES.LARGE,
         fontWeight: '600',
     },
-    warningButton: {
-        backgroundColor: COLORS.WARNING,
-        marginTop: 6,
-        marginBottom: 6,
-    },
-    buttonGroup: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginVertical: 6,
-    },
-    cancelButton: {
-        backgroundColor: COLORS.GRAY,
-        borderWidth: 0,
-        marginLeft: 10,
-        flex: 1,
-    },
-    cancelButtonText: {
-        color: COLORS.SURFACE,
-        fontSize: FONT_SIZES.LARGE,
-        fontWeight: '600',
-    },
-    headerBackButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 10,
-    },
-    headerBackText: {
-        color: COLORS.PRIMARY,
-        fontSize: FONT_SIZES.LARGE,
-        fontWeight: '500',
-        marginLeft: 2,
-    },
     keyboardAvoidingContainer: {
         flex: 1,
     },
     scrollViewContent: {
         flexGrow: 1,
-    },
-    permissionMessageContainer: {
-        marginBottom: SPACING.MEDIUM,
-        padding: SPACING.SMALL,
-    },
-    permissionTitle: {
-        fontSize: FONT_SIZES.XL,
-        fontWeight: '700',
-        color: COLORS.TEXT,
-        marginBottom: SPACING.SMALL,
-        textAlign: 'center',
-    },
-    permissionText: {
-        fontSize: FONT_SIZES.MEDIUM,
-        color: COLORS.TEXT,
-        marginBottom: 12,
-        textAlign: 'center',
-        lineHeight: 20,
     },
     warningBanner: {
         flexDirection: 'row',
