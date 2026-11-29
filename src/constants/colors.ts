@@ -25,6 +25,14 @@ export const COLORS = {
     BORDER_LIGHT: 'rgba(0, 0, 0, 0.05)',
     OFFLINE_BG: '#b52424',
     HEART: '#FF385C',
+    // Redesign (map-first Home/Loading/Results).
+    /** Pulse ring around the user and midpoint markers. */
+    PULSE_RING: 'rgba(74, 128, 240, 0.35)',
+    /**
+     * Fill behind white text (primary button, selected pins, rank badges). PRIMARY
+     * with HSL lightness lowered just enough for 4.5:1 against white.
+     */
+    PRIMARY_STRONG: '#326FEE',
 } as const;
 
 export type ColorKey = keyof typeof COLORS;
