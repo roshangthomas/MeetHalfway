@@ -95,6 +95,11 @@ export const FILTER_COPY = {
     PRICE_UNITS: 'dollar signs',
 } as const;
 
+export const SPLASH_COPY = {
+    TITLE: 'Whats Halfway',
+    DEFAULT_MESSAGE: 'Getting app ready...',
+} as const;
+
 /** Screen-reader labels for controls that have no visible text of their own. */
 export const ACCESSIBILITY_LABELS = {
     MIN_RATING_SLIDER: 'Minimum rating',

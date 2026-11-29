@@ -1,5 +1,5 @@
 import { COLORS, PARTICIPANT_COLORS, PARTICIPANT_TEXT_COLORS } from '..';
-import { AA_SMALL_TEXT, contrastRatio } from '../../test-utils/contrast';
+import { AA_LARGE_TEXT, AA_SMALL_TEXT, contrastRatio } from '../../test-utils/contrast';
 
 describe('contrastRatio', () => {
     it('should give 21:1 for black on white', () => {
@@ -94,12 +94,40 @@ const COMPONENT_TEXT_PAIRS: Record<string, TextPair[]> = {
         pair('WHITE', COLORS.WHITE, 'WARNING_TEXT', COLORS.WARNING_TEXT),
         pair('WHITE', COLORS.WHITE, 'ERROR', COLORS.ERROR),
     ],
+    // Full-screen fallback on BACKGROUND: title, body, outlined Go to Home; Try Again fill.
+    ErrorBoundary: [
+        pair('TEXT', COLORS.TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('PRIMARY_TEXT', COLORS.PRIMARY_TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
+    ],
+    OfflineNotice: [
+        pair('WHITE', COLORS.WHITE, 'OFFLINE_BG', COLORS.OFFLINE_BG),
+        pair('OFFLINE_TEXT_SECONDARY', COLORS.OFFLINE_TEXT_SECONDARY, 'OFFLINE_BG', COLORS.OFFLINE_BG),
+    ],
+    LoadingOverlay: [
+        pair('TEXT', COLORS.TEXT, 'SURFACE', COLORS.SURFACE),
+        pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
+    ],
+    AnimatedSplash: [pair('TEXT', COLORS.TEXT, 'WHITE', COLORS.WHITE)],
+};
+
+/** Text of at least 18.66px bold or 24px regular, where AA asks for 3:1. */
+const COMPONENT_LARGE_TEXT_PAIRS: Record<string, TextPair[]> = {
+    // 24px bold app name.
+    AnimatedSplash: [pair('PRIMARY', COLORS.PRIMARY, 'WHITE', COLORS.WHITE)],
 };
 
 describe('shared component text colours', () => {
     describe.each(Object.entries(COMPONENT_TEXT_PAIRS))('%s', (_component, pairs) => {
         it.each(pairs)('should give $name at least 4.5:1', ({ text, background }) => {
             expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
+        });
+    });
+
+    describe.each(Object.entries(COMPONENT_LARGE_TEXT_PAIRS))('%s large text', (_component, pairs) => {
+        it.each(pairs)('should give $name at least 3:1', ({ text, background }) => {
+            expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(AA_LARGE_TEXT);
         });
     });
 });

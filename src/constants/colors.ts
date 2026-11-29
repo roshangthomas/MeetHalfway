@@ -24,6 +24,8 @@ export const COLORS = {
     OVERLAY: 'rgba(0, 0, 0, 0.5)',
     BORDER_LIGHT: 'rgba(0, 0, 0, 0.05)',
     OFFLINE_BG: '#b52424',
+    /** Offline banner body text: white at 80% over OFFLINE_BG, flattened so its contrast can be checked. */
+    OFFLINE_TEXT_SECONDARY: '#F0D3D3',
     HEART: '#FF385C',
     // Overlays on photos (ImageCarousel).
     /** Page dots for the photos not shown. */

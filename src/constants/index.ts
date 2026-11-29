@@ -22,7 +22,9 @@ export {
     ACCESSIBILITY_HINTS,
     NO_RESULTS_COPY,
     FILTER_COPY,
+    SPLASH_COPY,
     type ErrorMessageKey,
     type InfoMessageKey,
 } from './messages';
 export { FAIRNESS_THRESHOLDS } from './map';
+export { Z_INDEX } from './spacing';
