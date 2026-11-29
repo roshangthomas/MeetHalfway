@@ -35,6 +35,8 @@ const REDESIGN_TEXT_PAIRS: TextPair[] = [
     // White surfaces: sheets, cards, the summary bar, unselected result rows.
     pair('TEXT', COLORS.TEXT, 'SURFACE', COLORS.SURFACE),
     pair('TEXT_SECONDARY', COLORS.TEXT_SECONDARY, 'SURFACE', COLORS.SURFACE),
+    // Result rows use the tint-safe grey whether or not the row is highlighted.
+    pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'SURFACE', COLORS.SURFACE),
     pair('PRIMARY_TEXT', COLORS.PRIMARY_TEXT, 'SURFACE', COLORS.SURFACE),
     pair('SUCCESS_TEXT', COLORS.SUCCESS_TEXT, 'SURFACE', COLORS.SURFACE),
     ...participantPairs('SURFACE', COLORS.SURFACE),

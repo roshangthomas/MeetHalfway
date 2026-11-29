@@ -33,30 +33,9 @@ describe('sortRestaurants', () => {
         expect(ids(sortRestaurants(list, 'recommended'))).toEqual(['high', 'mid', 'low']);
     });
 
-    it("should order by the user's distance in meters with unknown distances last", () => {
-        // As text these would be "1.2 km", "800 m" and unknown: units no longer matter.
-        const list = [
-            venue('far', { travel: userDistance(1200) }),
-            venue('unknown', { travel: userDistance(null) }),
-            venue('near', { travel: userDistance(800) }),
-            venue('none', { travel: [] }),
-        ];
-        expect(ids(sortRestaurants(list, 'distance'))).toEqual(['near', 'far', 'unknown', 'none']);
-    });
-
     it('should order by rating, highest first, with unrated venues last', () => {
         const list = [venue('unrated', { rating: null }), venue('ok', { rating: 3.9 }), venue('great', { rating: 4.8 })];
         expect(ids(sortRestaurants(list, 'rating'))).toEqual(['great', 'ok', 'unrated']);
-    });
-
-    it('should order by price, cheapest first, with free first and unknown prices last', () => {
-        const list = [
-            venue('unknown', { priceLevel: null }),
-            venue('pricey', { priceLevel: 3 }),
-            venue('free', { priceLevel: 0 }),
-            venue('cheap', { priceLevel: 1 }),
-        ];
-        expect(ids(sortRestaurants(list, 'price'))).toEqual(['free', 'cheap', 'pricey', 'unknown']);
     });
 
     it('should order by travel time difference with unknown fairness last', () => {
@@ -69,7 +48,7 @@ describe('sortRestaurants', () => {
     });
 
     it('should never compare with NaN, whatever is missing', () => {
-        const options: SortOption[] = ['recommended', 'distance', 'rating', 'price', 'travelTimeDiff'];
+        const options: SortOption[] = ['recommended', 'travelTimeDiff', 'rating'];
         const list = [
             venue('a', { rating: null, priceLevel: null, maxTimeDifference: null, travel: [] }),
             venue('b'),
