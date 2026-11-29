@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import MapView from 'react-native-maps';
 import { MAP_DELTAS, RESULTS_COPY } from '../../constants';
 import type { Location, Participant, Restaurant } from '../../types';
-import { participantLabel } from '../../utils/searchCopy';
+import { participantLabel } from '../../utils';
 import { fitMapToCoordinates, ParticipantMarker, ResultPin, type MapOverlayInsets } from '../map';
 
 interface ResultsMapProps {

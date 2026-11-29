@@ -117,16 +117,21 @@ describe('ResultsScreen pinned place', () => {
         expect(pinnedSlot()).toBeNull();
     });
 
-    it('should drop the pin when the user drags the list', async () => {
+    it('should keep the pin and the tapped place selected when a list drag moves the sheet', async () => {
+        const scrollToIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
         await renderResults(SIX_PLACES);
         await layOutScreen();
         await fireEvent.press(pinFor(5, 'Echo'));
 
+        // Below the top snap a drag on the list moves the sheet, but the list still reports it.
         await fireEvent(screen.getByTestId('results-list'), 'scrollBeginDrag', {
             nativeEvent: { contentOffset: { x: 0, y: 0 } },
         });
+        expect(pinnedSlot()).not.toBeNull();
+        expect(rowFor('Echo').props.accessibilityState).toEqual({ selected: true });
 
-        expect(pinnedSlot()).toBeNull();
+        await settleSheetAt(2);
+        expect(scrollToIndex).toHaveBeenCalledWith({ index: 4, animated: true, viewPosition: 0 });
     });
 
     it('should open the pinned place when it is pressed', async () => {
@@ -150,14 +155,16 @@ describe('ResultsScreen pinned place', () => {
         expect(heart().props.accessibilityState).toEqual({ checked: true });
     });
 
-    it('should scroll back to the top on a sort change only at the top snap', async () => {
+    it('should scroll back to the top on a sort change at any snap point', async () => {
         const scrollToOffset = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
         await renderResults(SIX_PLACES);
         await layOutScreen();
 
+        // The sheet keeps whatever offset the list had when it was dragged down by its grabber.
         await fireEvent.press(screen.getByRole('button', { name: 'Fairest' }));
-        expect(scrollToOffset).not.toHaveBeenCalled();
+        expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false });
 
+        scrollToOffset.mockClear();
         await settleSheetAt(2);
         await fireEvent.press(screen.getByRole('button', { name: 'Top rated' }));
         expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false });

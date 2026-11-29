@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { Marker, type LatLng } from 'react-native-maps';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useReduceMotion } from '../../hooks';
 import { CENTER_ANCHOR, MARKER_SIZES, MARKER_Z_INDEX, markerStyles } from './mapMarkerStyles';
 import { PulseRing } from './PulseRing';
 import { useMarkerViewTracking } from './useMarkerViewTracking';

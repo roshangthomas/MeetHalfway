@@ -10,10 +10,6 @@ import type { Location, RootStackParamList } from '../../types';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null, FontAwesome: () => null }));
 jest.mock('../../hooks/useUserLocation', () => ({ useUserLocation: jest.fn() }));
-jest.mock('../../components/StaticMapPreview', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../components/TravelModePicker', () => ({ TravelModePicker: () => null }));
-jest.mock('../../components/CategoryPicker', () => ({ CategoryPicker: () => null }));
-jest.mock('../../components/LoadingOverlay', () => ({ LoadingOverlay: () => null }));
 jest.mock('../../components/OfflineNotice', () => ({
     OfflineNotice: () => {
         const { Text: MockText } = jest.requireActual<typeof import('react-native')>('react-native');

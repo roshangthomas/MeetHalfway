@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type ListRenderItem } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import BottomSheet, { BottomSheetFlatList, type BottomSheetFlatListMethods } from '@gorhom/bottom-sheet';
@@ -18,11 +18,18 @@ import {
     RESULTS_SNAP_POINTS,
 } from '../components/results/resultsSheet';
 import { COLORS, RESULTS_COPY, SHADOWS, SHEET_RADIUS, SPACING, TYPE_SCALE } from '../constants';
-import { useSavedPlaces } from '../hooks/useSavedPlaces';
+import { useSavedPlaces } from '../hooks';
 import type { Restaurant, RootStackParamList, SortOption } from '../types';
-import { hapticLight, hapticSelection } from '../utils/haptics';
-import { countActiveFilters, DEFAULT_RESULT_FILTERS, placesCountTitle } from '../utils/resultsView';
-import { filterRestaurants, sortRestaurants, type RestaurantFilters } from '../utils/sortRestaurants';
+import {
+    countActiveFilters,
+    DEFAULT_RESULT_FILTERS,
+    filterRestaurants,
+    hapticLight,
+    hapticSelection,
+    placesCountTitle,
+    sortRestaurants,
+    type RestaurantFilters,
+} from '../utils';
 
 type ResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'Results'>;
 
@@ -50,11 +57,6 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
     const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
     const { savedIds, toggleSaved } = useSavedPlaces();
 
-    // The map runs edge to edge under the floating summary bar instead of a stack header.
-    useLayoutEffect(() => {
-        navigation.setOptions({ headerShown: false });
-    }, [navigation]);
-
     const visibleRestaurants = useMemo(
         () => sortRestaurants(filterRestaurants(restaurants, filters), sortOption),
         [restaurants, filters, sortOption],
@@ -63,7 +65,7 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
     const { selectedId, selectFromPin, onListDragStart, onViewableItemsChanged, resetSelection } =
         useResultSelection(visibleIds);
     const pinned = usePinnedResult({ listRef, visibleIds, selectedId, windowHeight });
-    const { showRow, showTopOfList: showTopOfPinnedList, clearPin, onRowHeightChange } = pinned;
+    const { showRow, showTopOfList: showTopOfPinnedList, takeOverFromDrag, onRowHeightChange } = pinned;
     const pinnedIndex = pinned.pinnedId === null ? -1 : visibleIds.indexOf(pinned.pinnedId);
     const pinnedRestaurant = pinnedIndex >= 0 ? visibleRestaurants[pinnedIndex] : null;
     const activeFilterCount = countActiveFilters(filters);
@@ -118,10 +120,12 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
         [selectFromPin, showRow],
     );
 
+    // Below the top snap a list drag moves the sheet: keep the pin and the tapped place selected.
     const handleListDragStart = useCallback(() => {
-        clearPin();
-        onListDragStart();
-    }, [clearPin, onListDragStart]);
+        if (takeOverFromDrag()) {
+            onListDragStart();
+        }
+    }, [takeOverFromDrag, onListDragStart]);
 
     // Rows have no fixed height (text scales), so far rows may not be measured yet.
     const handleScrollToIndexFailed = useCallback(

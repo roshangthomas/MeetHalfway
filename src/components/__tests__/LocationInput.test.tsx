@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { LocationInput } from '../LocationInput';
+import { COLORS } from '../../constants';
 import { getPlacePredictions } from '../../services/autocomplete';
 import type { PlacePrediction } from '../../types/api';
 import type { Location } from '../../types';
@@ -159,5 +161,25 @@ describe('LocationInput', () => {
         await settle();
 
         expect(mockGetPlacePredictions).not.toHaveBeenCalled();
+    });
+
+    it('should label the field for screen readers when given a label', async () => {
+        await render(
+            <LocationInput value="" onChangeText={jest.fn()} placeholder="Enter location..." accessibilityLabel="Them, location" />,
+        );
+
+        expect(screen.getByLabelText('Them, location')).toBe(input());
+    });
+
+    it('should blend into its row in the inline style', async () => {
+        await render(<LocationInput value="" onChangeText={jest.fn()} placeholder="Enter location..." variant="inline" />);
+
+        expect(StyleSheet.flatten(input().props.style).backgroundColor).toBe('transparent');
+    });
+
+    it('should keep its filled field in the default style', async () => {
+        await render(<LocationInput value="" onChangeText={jest.fn()} placeholder="Enter location..." />);
+
+        expect(StyleSheet.flatten(input().props.style).backgroundColor).toBe(COLORS.BACKGROUND);
     });
 });

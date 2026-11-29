@@ -80,9 +80,8 @@ export const PLACE_CATEGORY_LABELS: Record<PlaceCategory, string> = {
     movie_theater: 'Movies'
 };
 
-// Add minimum selection constant
+/** A search needs at least this many place types. */
 export const MIN_CATEGORIES = 1;
-export const MAX_CATEGORIES = Object.keys(PLACE_CATEGORY_LABELS).length;
 
 /** Results sort chips: Best match, Fairest, Top rated. */
 export type SortOption = 'recommended' | 'travelTimeDiff' | 'rating';

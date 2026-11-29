@@ -58,10 +58,9 @@ describe('ResultsScreen', () => {
         jest.restoreAllMocks();
     });
 
-    it('should hide the stack header and summarise the search', async () => {
+    it('should summarise the search', async () => {
         await renderResults();
 
-        expect(navigationRef.getCurrentOptions()).toEqual(expect.objectContaining({ headerShown: false }));
         expect(screen.getByText('3 places in the middle')).toBeTruthy();
         expect(screen.getByText('Drive · Restaurants, Bars')).toBeTruthy();
     });

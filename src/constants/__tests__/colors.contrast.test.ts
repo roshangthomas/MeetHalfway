@@ -43,6 +43,9 @@ const REDESIGN_TEXT_PAIRS: TextPair[] = [
     // White text on fills: primary button, selected pin, rank badge; active sort chip.
     pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
     pair('WHITE', COLORS.WHITE, 'TEXT', COLORS.TEXT),
+    // Home: location errors and the Android approximate-location banner.
+    pair('ERROR', COLORS.ERROR, 'SURFACE', COLORS.SURFACE),
+    pair('WARNING_BANNER_TEXT', COLORS.WARNING_BANNER_TEXT, 'WARNING_BANNER_BG', COLORS.WARNING_BANNER_BG),
     // Home route block.
     pair('TEXT', COLORS.TEXT, 'BACKGROUND', COLORS.BACKGROUND),
     pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'BACKGROUND', COLORS.BACKGROUND),

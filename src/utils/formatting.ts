@@ -10,17 +10,6 @@ export const formatAddressForDisplay = (address: string | null): string => {
     return address;
 };
 
-// --- Extract city name from vicinity/address ---
-// Nearby Search returns `vicinity` like "2 Orinda Theatre Square, Orinda"
-// We want the last part (city), not the street address.
-export const getShortLocation = (address?: string): string | null => {
-    if (!address) return null;
-    const parts = address.split(',').map(p => p.trim());
-    if (parts.length >= 2) return parts[parts.length - 1];
-    if (parts.length === 1) return parts[0];
-    return null;
-};
-
 // --- Type display ---
 // Types that are completely uninformative — always hidden
 const HIDDEN_TYPES = new Set([

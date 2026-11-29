@@ -32,6 +32,9 @@ const SPLASH_ANIMATION_DURATION_MS = 500;
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+/** Home and Results run their map edge to edge with their own floating controls. */
+const MAP_SCREEN_OPTIONS = { headerShown: false } as const;
+
 /**
  * Gesture handling must wrap the whole app, so this is the outermost view.
  * Bottom-sheet modals render in a portal at the end of BottomSheetModalProvider,
@@ -75,7 +78,7 @@ export default function App() {
                 <Stack.Screen
                   name="Home"
                   component={HomeScreen}
-                  options={{ title: 'Meet Halfway' }}
+                  options={MAP_SCREEN_OPTIONS}
                 />
                 <Stack.Screen
                   name="ChangeLocation"
@@ -97,7 +100,7 @@ export default function App() {
                 <Stack.Screen
                   name="Results"
                   component={ResultsScreen}
-                  options={{ title: 'Meeting Places' }}
+                  options={MAP_SCREEN_OPTIONS}
                 />
                 <Stack.Screen
                   name="RestaurantDetail"

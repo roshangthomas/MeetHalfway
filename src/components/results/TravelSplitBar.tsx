@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COLORS, PARTICIPANT_TEXT_COLORS, SPACING, TYPE_SCALE } from '../../constants';
-import { computeSplit, splitAccessibilityLabel, splitMinuteLabels } from '../../utils/split';
+import { computeSplit, splitAccessibilityLabel, splitMinuteLabels } from '../../utils';
 import { participantColor } from '../map';
 
 const BAR_HEIGHT = 6;

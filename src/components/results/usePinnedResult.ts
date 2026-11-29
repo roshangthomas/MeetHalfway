@@ -25,10 +25,13 @@ export interface PinnedResult {
     isAtTopSnap: boolean;
     /** A map pin was tapped: scroll to its row at the top snap, else pin it if the row is off screen. */
     showRow: (id: string) => void;
-    /** Re-sorted or re-filtered: drop the pin; at the top snap, go back to the first row. */
+    /** Re-sorted or re-filtered: drop the pin and go back to the first row. */
     showTopOfList: () => void;
-    /** The user took over the list (dragged it): drop the pin. */
-    clearPin: () => void;
+    /**
+     * The list reported a drag. Only at the top snap does that scroll the list (the user
+     * took over: drop the pin, returns true); below it the drag moves the sheet instead.
+     */
+    takeOverFromDrag: () => boolean;
     onSheetChange: (index: number) => void;
     onScreenLayout: (event: LayoutChangeEvent) => void;
     onHeaderLayout: (event: LayoutChangeEvent) => void;
@@ -112,14 +115,16 @@ export function usePinnedResult({ listRef, visibleIds, selectedId, windowHeight 
 
     const showTopOfList = useCallback(() => {
         setPinnedPlaceId(null);
-        // Below the top snap the sheet already holds the list at its first row.
-        if (isAtTopSnap) {
-            listOffsetRef.current = 0;
-            listRef.current?.scrollToOffset({ offset: 0, animated: false });
-        }
-    }, [isAtTopSnap, listRef]);
+        // Also below the top snap: after a grabber drag the sheet keeps the list's offset.
+        listOffsetRef.current = 0;
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }, [listRef]);
 
-    const clearPin = useCallback(() => setPinnedPlaceId(null), []);
+    const takeOverFromDrag = useCallback(() => {
+        if (!isAtTopSnap) return false;
+        setPinnedPlaceId(null);
+        return true;
+    }, [isAtTopSnap]);
 
     const onScreenLayout = useCallback((event: LayoutChangeEvent) => {
         screenHeightRef.current = event.nativeEvent.layout.height;
@@ -141,7 +146,7 @@ export function usePinnedResult({ listRef, visibleIds, selectedId, windowHeight 
         isAtTopSnap,
         showRow,
         showTopOfList,
-        clearPin,
+        takeOverFromDrag,
         onSheetChange,
         onScreenLayout,
         onHeaderLayout,
