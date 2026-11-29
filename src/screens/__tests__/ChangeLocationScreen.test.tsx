@@ -7,7 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ChangeLocationScreen } from '../ChangeLocationScreen';
 import { LocationPermissionScreen } from '../LocationPermissionScreen';
 import { getCurrentLocation } from '../../services/location';
-import { resolveLocation } from '../../utils/geocoding';
+import { resolveLocation } from '../../services/geocoding';
 import { ERROR_MESSAGES, INFO_MESSAGES } from '../../constants';
 import { logger } from '../../utils/logger';
 import type { Location, RootStackParamList } from '../../types';
@@ -35,7 +35,7 @@ jest.mock('../../hooks/useLocationPermission', () => ({
     }),
 }));
 jest.mock('../../services/location', () => ({ getCurrentLocation: jest.fn() }));
-jest.mock('../../utils/geocoding', () => ({ resolveLocation: jest.fn() }));
+jest.mock('../../services/geocoding', () => ({ resolveLocation: jest.fn() }));
 
 const mockResolveLocation = jest.mocked(resolveLocation);
 const mockGetCurrentLocation = jest.mocked(getCurrentLocation);

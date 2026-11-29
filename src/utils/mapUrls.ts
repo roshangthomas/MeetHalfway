@@ -58,7 +58,7 @@ export function getShareUrl(
 
 export function getShareMessage(
     name: string,
-    address: string | undefined,
+    address: string | null | undefined,
     mapsUrl: string
 ): string {
     return `Check out ${name} at ${address || 'this location'}. ${mapsUrl}`;

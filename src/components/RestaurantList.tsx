@@ -9,13 +9,14 @@ import {
     Dimensions,
 } from 'react-native';
 import { Restaurant, Participant, TravelMode, RootStackParamList } from '../types';
-import { COLORS, PARTICIPANT_COLORS, BORDER_RADIUS, SHADOWS } from '../constants';
+import { COLORS, PARTICIPANT_COLORS, BORDER_RADIUS, SHADOWS, INFO_MESSAGES } from '../constants';
 import { FontAwesome } from '@expo/vector-icons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RatingDisplay } from './RatingDisplay';
 import { ImageCarousel } from './ImageCarousel';
+import { FairnessBadge } from './FairnessBadge';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
-import { renderPriceLevelText, isBusinessOpen, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from '../utils';
+import { renderPriceLevelText, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from '../utils';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_HORIZONTAL_MARGIN = 16;
@@ -90,35 +91,13 @@ const RestaurantCard = React.memo<{
         });
     };
 
-    // --- Fairness badge ---
-    const renderFairnessBadge = () => {
-        if (restaurant.maxTimeDifference === undefined) return null;
-
-        let badgeColor: string = COLORS.SUCCESS;
-        let badgeText = 'Very Fair';
-
-        if (restaurant.maxTimeDifference > 15) {
-            badgeColor = COLORS.ERROR;
-            badgeText = 'Uneven';
-        } else if (restaurant.maxTimeDifference > 5) {
-            badgeColor = COLORS.WARNING;
-            badgeText = 'Somewhat Fair';
-        }
-
-        return (
-            <View style={[styles.fairnessBadge, { backgroundColor: badgeColor }]}>
-                <Text style={styles.fairnessBadgeText}>{badgeText}</Text>
-            </View>
-        );
-    };
-
     // --- Build the info line: ★ 4.0 (146) · $$ · Orinda ---
     const priceText = renderPriceLevelText(restaurant.priceLevel);
-    const shortLocation = getShortLocation(restaurant.address);
+    const shortLocation = getShortLocation(restaurant.address ?? undefined);
     const specificType = getSpecificType(restaurant.types);
 
-    // --- Open/Closed status ---
-    const openStatus = isBusinessOpen(restaurant.businessHours);
+    // --- Open/Closed status (from the API's openNow) ---
+    const openStatus = restaurant.isOpenNow;
 
     // --- Travel info ---
     const travelIcon = getTravelModeIcon(travelMode);
@@ -137,18 +116,17 @@ const RestaurantCard = React.memo<{
                 <View>
                     <ImageCarousel
                         photoUrls={restaurant.photoUrls}
-                        photoUrl={restaurant.photoUrl}
                         isSaved={isSaved}
                         onToggleSave={onToggleSave}
                     />
-                    {renderFairnessBadge()}
+                    <FairnessBadge maxTimeDifference={restaurant.maxTimeDifference} style={styles.fairnessBadge} />
                 </View>
 
                 <View style={styles.contentContainer}>
                     <Text style={styles.name} numberOfLines={1}>{restaurant.name}</Text>
 
                     <View style={styles.infoLine}>
-                        <RatingDisplay rating={restaurant.rating} totalRatings={restaurant.totalRatings} size={13} />
+                        <RatingDisplay rating={restaurant.rating ?? undefined} totalRatings={restaurant.totalRatings ?? undefined} size={13} />
                         {priceText ? (
                             <Text style={styles.infoSeparator}> · <Text style={styles.infoText}>{priceText}</Text></Text>
                         ) : null}
@@ -160,11 +138,11 @@ const RestaurantCard = React.memo<{
                         ) : null}
                     </View>
 
-                    {restaurant.editorialSummary && (
+                    {restaurant.editorialSummary ? (
                         <Text style={styles.editorialText} numberOfLines={1}>
                             {restaurant.editorialSummary}
                         </Text>
-                    )}
+                    ) : null}
 
                     {openStatus !== null && (
                         <Text style={openStatus ? styles.openText : styles.closedText}>
@@ -172,16 +150,17 @@ const RestaurantCard = React.memo<{
                         </Text>
                     )}
 
-                    {restaurant.durations && restaurant.durations.length > 0 && (
+                    {restaurant.travel.length > 0 && (
                         <View style={styles.travelRow} accessibilityRole="summary">
-                            {restaurant.durations.map((duration, i) => {
+                            {restaurant.travel.map((leg, i) => {
                                 const participantName = participants[i]?.name || `Person ${i + 1}`;
                                 const showName = participants.length > 2;
+                                const duration = leg.durationText ?? INFO_MESSAGES.UNKNOWN_VALUE;
                                 return (
                                     <View
                                         key={i}
                                         style={styles.travelChip}
-                                        accessibilityLabel={`${participantName}: ${duration} travel time`}
+                                        accessibilityLabel={`${participantName}: ${leg.durationText ? `${leg.durationText} travel time` : INFO_MESSAGES.TRAVEL_TIME_UNKNOWN}`}
                                     >
                                         <FontAwesome
                                             name={travelIcon}
@@ -257,14 +236,6 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 12,
         right: 12,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 14,
-    },
-    fairnessBadgeText: {
-        color: COLORS.SURFACE,
-        fontSize: 12,
-        fontWeight: '600',
     },
     // --- Content ---
     contentContainer: {

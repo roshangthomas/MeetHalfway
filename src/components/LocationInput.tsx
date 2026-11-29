@@ -10,7 +10,7 @@ import {
     Keyboard,
 } from 'react-native';
 import type { TextInputInstance } from 'react-native';
-import { getPlacePredictions } from '../services/places';
+import { getPlacePredictions } from '../services/autocomplete';
 import { COLORS, MAX_RESULTS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
 import { logger, generateSessionToken } from '../utils';
 import { useDebounce } from '../hooks/useDebounce';
@@ -19,7 +19,8 @@ import { PlacePrediction } from '../types/api';
 interface LocationInputProps {
     value: string | null;
     onChangeText: (text: string) => void;
-    onPlaceSelected?: (placeId: string, description: string) => void;
+    /** `sessionToken` must be sent with the place lookup that resolves `placeId`. */
+    onPlaceSelected?: (placeId: string, description: string, sessionToken: string) => void;
     placeholder: string;
     onInputFocus?: () => void;
     userLocation?: { latitude: number; longitude: number } | null;
@@ -27,8 +28,6 @@ interface LocationInputProps {
 
 const DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 3;
-/** Predictions near the user rank higher within this radius. */
-const SEARCH_RADIUS_METERS = 50000;
 /** Lets a tap on a prediction land before the dropdown closes on blur. */
 const BLUR_CLOSE_DELAY_MS = 100;
 
@@ -71,9 +70,7 @@ export const LocationInput: React.FC<LocationInputProps> = ({
         try {
             const results = await getPlacePredictions(text, {
                 sessionToken: sessionTokenRef.current,
-                ...(userLocation
-                    ? { location: `${userLocation.latitude},${userLocation.longitude}`, radius: SEARCH_RADIUS_METERS }
-                    : {}),
+                bias: userLocation ?? null,
             });
             if (requestId !== requestIdRef.current) return;
             setPredictions(results.slice(0, MAX_RESULTS.PREDICTIONS));
@@ -109,7 +106,7 @@ export const LocationInput: React.FC<LocationInputProps> = ({
     const handleSelectPrediction = (prediction: PlacePrediction) => {
         closeDropdown();
         onChangeText(prediction.description);
-        onPlaceSelected?.(prediction.place_id, prediction.description);
+        onPlaceSelected?.(prediction.place_id, prediction.description, sessionTokenRef.current);
         sessionTokenRef.current = generateSessionToken();
         Keyboard.dismiss();
     };

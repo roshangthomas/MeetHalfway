@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { LocationInput } from '../LocationInput';
-import { getPlacePredictions } from '../../services/places';
+import { getPlacePredictions } from '../../services/autocomplete';
 import type { PlacePrediction } from '../../types/api';
 import type { Location } from '../../types';
 
-jest.mock('../../services/places', () => ({ getPlacePredictions: jest.fn() }));
+jest.mock('../../services/autocomplete', () => ({ getPlacePredictions: jest.fn() }));
 
 const mockGetPlacePredictions = jest.mocked(getPlacePredictions);
 

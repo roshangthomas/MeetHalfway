@@ -38,7 +38,7 @@ jest.mock('../../hooks/useLocationPermission', () => ({
     }),
 }));
 jest.mock('../../services/location', () => ({ getCurrentLocation: jest.fn() }));
-jest.mock('../../utils/geocoding', () => ({
+jest.mock('../../services/geocoding', () => ({
     resolveLocation: jest.fn(() => Promise.resolve({ latitude: 40.7128, longitude: -74.006 })),
 }));
 
