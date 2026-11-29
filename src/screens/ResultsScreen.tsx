@@ -58,7 +58,7 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
     const { selectedId, selectFromPin, onListDragStart, onViewableItemsChanged, resetSelection } =
         useResultSelection(visibleIds);
     const pinned = usePinnedResult({ listRef, visibleIds, selectedId, windowHeight });
-    const { showRow, showTopOfList: showTopOfPinnedList, clearPin, onRowHeightChange } = pinned;
+    const { showRow, showTopOfList: showTopOfPinnedList, takeOverFromDrag, onRowHeightChange } = pinned;
     const pinnedIndex = pinned.pinnedId === null ? -1 : visibleIds.indexOf(pinned.pinnedId);
     const pinnedRestaurant = pinnedIndex >= 0 ? visibleRestaurants[pinnedIndex] : null;
     const activeFilterCount = countActiveFilters(filters);
@@ -113,10 +113,12 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
         [selectFromPin, showRow],
     );
 
+    // Below the top snap a list drag moves the sheet: keep the pin and the tapped place selected.
     const handleListDragStart = useCallback(() => {
-        clearPin();
-        onListDragStart();
-    }, [clearPin, onListDragStart]);
+        if (takeOverFromDrag()) {
+            onListDragStart();
+        }
+    }, [takeOverFromDrag, onListDragStart]);
 
     // Rows have no fixed height (text scales), so far rows may not be measured yet.
     const handleScrollToIndexFailed = useCallback(
