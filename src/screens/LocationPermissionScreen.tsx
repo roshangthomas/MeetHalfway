@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { logger, toUserMessage } from '../utils';
 import { resolveLocation } from '../services/geocoding';
 import { useLocationPermission } from '../hooks/useLocationPermission';
+import { useKeyboardVerticalOffset } from '../hooks/useKeyboardVerticalOffset';
 
 type LocationPermissionScreenProps = NativeStackScreenProps<RootStackParamList, 'LocationPermission'>;
 
@@ -37,6 +38,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const inputContainerRef = useRef<ViewInstance>(null);
   const { openSettings } = useLocationPermission();
+  const keyboardVerticalOffset = useKeyboardVerticalOffset();
 
   useEffect(() => {
     if (settingsOpened) {
@@ -192,7 +194,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
+          keyboardVerticalOffset={keyboardVerticalOffset}
         >
           <ScrollView
             ref={scrollViewRef}

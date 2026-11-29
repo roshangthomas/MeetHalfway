@@ -22,6 +22,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { areLocationServicesEnabled, useLocationPermission } from '../hooks/useLocationPermission';
+import { useKeyboardVerticalOffset } from '../hooks/useKeyboardVerticalOffset';
 import { logger, toUserMessage } from '../utils';
 import { resolveLocation } from '../services/geocoding';
 
@@ -42,6 +43,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
         openSettings,
     } = useLocationPermission();
 
+    const keyboardVerticalOffset = useKeyboardVerticalOffset();
     const scrollViewRef = useRef<ScrollViewInstance>(null);
     const locationInputRef = useRef<ViewInstance>(null);
     // Bumped when the screen loses focus, so lookups that finish afterwards are dropped.
@@ -158,7 +160,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     style={styles.keyboardAvoidingContainer}
-                    keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+                    keyboardVerticalOffset={keyboardVerticalOffset}
                 >
                     <ScrollView
                         ref={scrollViewRef}
