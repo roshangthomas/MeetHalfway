@@ -28,6 +28,10 @@ yarn-error.*
 .tmp/
 tmp/
 
+# Store listing graphics (not used by builds)
+assets/store/ios/screenshot-*.png
+assets/store/android/feature-graphic-*.png
+
 # Build artifacts
 build.aab
 build/
