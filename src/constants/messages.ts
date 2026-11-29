@@ -21,6 +21,7 @@ export const ERROR_MESSAGES = {
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
     LOCATION_TIMEOUT: 'Finding your location took too long. Try again or enter your location manually.',
     ENTER_YOUR_LOCATION: 'Please enter your location.',
+    MIN_REVIEWS_INVALID: 'Please enter a valid number (0 or greater)',
     OFFLINE_TITLE: 'No Internet Connection',
     OFFLINE_BODY: 'Please check your WiFi or cellular connection',
     UNEXPECTED_ERROR_TITLE: 'Something went wrong',
@@ -75,10 +76,31 @@ export const NO_RESULTS_COPY = {
     TRY_AGAIN_HINT: 'Returns to your search with the same people and settings',
 } as const;
 
+/** The results filter sheet. */
+export const FILTER_COPY = {
+    TITLE: 'Filter Restaurants',
+    MIN_RATING: 'Minimum Rating',
+    starsOrMore: (stars: number) => (stars === 1 ? '1 star or more' : `${stars} stars or more`),
+    MIN_REVIEWS: 'Minimum Reviews',
+    REVIEWS_PLACEHOLDER: '0',
+    REVIEWS_OR_MORE: 'reviews or more',
+    MAX_PRICE: 'Maximum Price Level',
+    PRICE_SYMBOL: '$',
+    /** Screen-reader value of the price slider: "2 of 4". */
+    priceLevelOf: (level: number, max: number) => `${level} of ${max}`,
+    RESET: 'Reset',
+    APPLY: 'Apply Filters',
+    // Units the sliders' native accessibility speaks after the value ("3 stars", "1 dollar sign").
+    RATING_UNITS: 'stars',
+    PRICE_UNITS: 'dollar signs',
+} as const;
+
 /** Screen-reader labels for controls that have no visible text of their own. */
 export const ACCESSIBILITY_LABELS = {
     MIN_RATING_SLIDER: 'Minimum rating',
     MAX_PRICE_SLIDER: 'Maximum price level',
+    MIN_REVIEWS_INPUT: 'Minimum number of reviews',
+    CLOSE_FILTERS: 'Close filters',
     CANCEL_SEARCH: 'Cancel search',
 } as const;
 

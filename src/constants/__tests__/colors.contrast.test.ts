@@ -66,3 +66,27 @@ describe('redesign text colours', () => {
         expect(PARTICIPANT_TEXT_COLORS[0]).toBe(COLORS.PRIMARY_TEXT);
     });
 });
+
+/**
+ * Every text/background pair the shared components (FilterModal, RatingDisplay,
+ * FairnessBadge, ErrorBoundary, OfflineNotice, LoadingOverlay, AnimatedSplash) use.
+ */
+const COMPONENT_TEXT_PAIRS: Record<string, TextPair[]> = {
+    // Sheet on BACKGROUND: title and labels, slider value and field label, validation
+    // error, Reset; white Apply label on its fill.
+    FilterModal: [
+        pair('TEXT', COLORS.TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('ERROR', COLORS.ERROR, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('PRIMARY_TEXT', COLORS.PRIMARY_TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
+    ],
+};
+
+describe('shared component text colours', () => {
+    describe.each(Object.entries(COMPONENT_TEXT_PAIRS))('%s', (_component, pairs) => {
+        it.each(pairs)('should give $name at least 4.5:1', ({ text, background }) => {
+            expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
+        });
+    });
+});

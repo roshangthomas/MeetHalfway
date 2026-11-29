@@ -21,6 +21,7 @@ export {
     ACTION_LABELS,
     ACCESSIBILITY_HINTS,
     NO_RESULTS_COPY,
+    FILTER_COPY,
     type ErrorMessageKey,
     type InfoMessageKey,
 } from './messages';
