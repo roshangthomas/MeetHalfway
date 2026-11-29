@@ -90,9 +90,9 @@ describe('HomeScreen search session tokens', () => {
         await renderHome();
 
         await fireEvent.press(await screen.findByLabelText('Pick Berkeley'));
-        await fireEvent.press(screen.getByLabelText('Find meeting places'));
+        await fireEvent.press(screen.getByLabelText('Find the middle'));
         await waitFor(() => expect(mockSearch).toHaveBeenCalledTimes(1));
-        await fireEvent.press(screen.getByLabelText('Find meeting places'));
+        await fireEvent.press(screen.getByLabelText('Find the middle'));
         await waitFor(() => expect(mockSearch).toHaveBeenCalledTimes(2));
 
         expect(sentTokens()).toEqual([['token-1'], [null]]);

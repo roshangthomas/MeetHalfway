@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type ListRenderItem } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import BottomSheet, { BottomSheetFlatList, type BottomSheetFlatListMethods } from '@gorhom/bottom-sheet';
@@ -49,11 +49,6 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
     const [filters, setFilters] = useState<RestaurantFilters>(DEFAULT_RESULT_FILTERS);
     const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
     const { savedIds, toggleSaved } = useSavedPlaces();
-
-    // The map runs edge to edge under the floating summary bar instead of a stack header.
-    useLayoutEffect(() => {
-        navigation.setOptions({ headerShown: false });
-    }, [navigation]);
 
     const visibleRestaurants = useMemo(
         () => sortRestaurants(filterRestaurants(restaurants, filters), sortOption),
