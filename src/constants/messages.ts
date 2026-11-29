@@ -74,6 +74,9 @@ export const NO_RESULTS_COPY = {
         'Searching with different locations',
     ],
     TRY_AGAIN_HINT: 'Returns to your search with the same people and settings',
+    /** Read out when the screen opens. */
+    announcement: (title: string, message: string) => `${title}. ${message}`,
+    bullet: (tip: string) => `• ${tip}`,
 } as const;
 
 /** Restaurant detail screen. */
