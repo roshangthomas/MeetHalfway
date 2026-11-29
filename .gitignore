@@ -76,3 +76,6 @@ playstore.json
 # Build artifacts
 *.aab
 *.apk
+
+# Claude Code agent worktrees
+.claude/worktrees/
