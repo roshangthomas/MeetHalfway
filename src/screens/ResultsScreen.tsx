@@ -7,7 +7,7 @@ import { styles } from '../styles/Results.styles';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { Ionicons, FontAwesome, AntDesign } from '@expo/vector-icons';
-import { hapticSelection, logger } from '../utils';
+import { hapticSelection, logger, sortRestaurants, filterRestaurants } from '../utils';
 import { FilterModal, FilterOptions } from '../components/FilterModal';
 import { SortModal } from '../components/SortModal';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -15,9 +15,19 @@ import * as Font from 'expo-font';
 
 type ResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'Results'>;
 
+const DEFAULT_SORT: SortOption = 'recommended';
+
+const SORT_OPTION_NAMES: Record<SortOption, string> = {
+    recommended: 'Recommended',
+    distance: 'Distance',
+    rating: 'Rating',
+    price: 'Price',
+    travelTimeDiff: 'Travel Time',
+};
+
 export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation }) => {
-    const { restaurants, participants, midpointLocation, travelMode } = route.params;
-    const [sortOption, setSortOption] = useState<SortOption>('distance');
+    const { restaurants, participants, travelMode } = route.params;
+    const [sortOption, setSortOption] = useState<SortOption>(DEFAULT_SORT);
     const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
     const [isSortModalVisible, setIsSortModalVisible] = useState(false);
     const [filters, setFilters] = useState<FilterOptions>({
@@ -37,39 +47,10 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation 
         loadFonts().catch(err => logger.warn('Font loading failed:', err));
     }, []);
 
-    const sortedAndFilteredRestaurants = useMemo(() => {
-        let filteredResults = restaurants.filter(restaurant => {
-            if (filters.minRating > 0 && (!restaurant.rating || restaurant.rating < filters.minRating)) {
-                return false;
-            }
-
-            if (filters.minReviews > 0 && (!restaurant.totalRatings || restaurant.totalRatings < filters.minReviews)) {
-                return false;
-            }
-
-            if (restaurant.priceLevel && restaurant.priceLevel > filters.maxPrice) {
-                return false;
-            }
-
-            return true;
-        });
-
-        return [...filteredResults].sort((a, b) => {
-            switch (sortOption) {
-                case 'rating':
-                    return (b.rating || 0) - (a.rating || 0);
-                case 'price':
-                    return (a.priceLevel || 0) - (b.priceLevel || 0);
-                case 'travelTimeDiff':
-                    return (a.maxTimeDifference || 0) - (b.maxTimeDifference || 0);
-                case 'distance':
-                default:
-                    const aDistance = a.distance ? parseFloat(a.distance.replace(/[^0-9.]/g, '')) : 0;
-                    const bDistance = b.distance ? parseFloat(b.distance.replace(/[^0-9.]/g, '')) : 0;
-                    return aDistance - bDistance;
-            }
-        });
-    }, [restaurants, sortOption, filters]);
+    const sortedAndFilteredRestaurants = useMemo(
+        () => sortRestaurants(filterRestaurants(restaurants, filters), sortOption),
+        [restaurants, sortOption, filters]
+    );
 
     const handleApplyFilters = (newFilters: FilterOptions) => {
         setFilters(newFilters);
@@ -89,20 +70,8 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation 
         return count;
     };
 
-    const getSortOptionDisplayName = (): string => {
-        switch (sortOption) {
-            case 'distance':
-                return 'Distance';
-            case 'rating':
-                return 'Rating';
-            case 'price':
-                return 'Price';
-            case 'travelTimeDiff':
-                return 'Travel Time';
-            default:
-                return 'Distance';
-        }
-    };
+    const getSortOptionDisplayName = (): string => SORT_OPTION_NAMES[sortOption];
+    const isCustomSort = sortOption !== DEFAULT_SORT;
 
     const activeFilterCount = getActiveFilterCount();
     const hasActiveFilters = activeFilterCount > 0;
@@ -140,25 +109,25 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation 
                         <TouchableOpacity
                             style={[
                                 styles.pillChip,
-                                sortOption !== 'distance' && styles.pillChipActive,
+                                isCustomSort && styles.pillChipActive,
                             ]}
                             onPress={() => setIsSortModalVisible(true)}
                         >
                             <FontAwesome
                                 name="sort-amount-asc"
                                 size={14}
-                                color={sortOption !== 'distance' ? COLORS.SURFACE : COLORS.TEXT}
+                                color={isCustomSort ? COLORS.SURFACE : COLORS.TEXT}
                             />
                             <Text style={[
                                 styles.pillChipText,
-                                sortOption !== 'distance' && styles.pillChipTextActive,
+                                isCustomSort && styles.pillChipTextActive,
                             ]}>
                                 {getSortOptionDisplayName()}
                             </Text>
                             <FontAwesome
                                 name="chevron-down"
                                 size={10}
-                                color={sortOption !== 'distance' ? COLORS.SURFACE : COLORS.TEXT_SECONDARY}
+                                color={isCustomSort ? COLORS.SURFACE : COLORS.TEXT_SECONDARY}
                             />
                         </TouchableOpacity>
 

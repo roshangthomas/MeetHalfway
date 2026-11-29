@@ -1,30 +1,20 @@
 export { openLocationSettings } from './settings';
-export { formatAddressForDisplay, formatPlaceType, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
-export { parseDurationToMinutes, formatMinutesToDuration } from './duration';
+export { formatAddressForDisplay, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
 export { logger } from './logger';
 export {
-    isAxiosError,
     AppError,
     isAppError,
     toUserMessage,
     isCancellation,
     type AppErrorCode,
-    getErrorMessage,
     isKnownErrorMessage,
-    createApiError,
-    handleAxiosError,
-    type ApiError,
 } from './errors';
+export { renderPriceLevelText, priceLevelFromApi } from './priceLevel';
 export {
-    renderPriceLevelText,
-    getPriceLevelDescription,
-} from './priceLevel';
-export {
-    convertTimeToMinutes,
-    getGoogleDayIndex,
-    parseBusinessHours,
-    isBusinessOpen,
-    getTodayHours,
+    getTodayHoursText,
+    getTodayDescriptionIndex,
+    getVenueWeekdayIndex,
+    splitWeekdayDescription,
 } from './businessHours';
 export {
     getAppleMapsDirectionFlag,
@@ -34,6 +24,8 @@ export {
 } from './mapUrls';
 export { generateSessionToken } from './sessionToken';
 export { buildPhotoUrl } from './photos';
-export { resolveLocation } from './geocoding';
 export { haversineDistance } from './geo';
+export { getFairnessLevel } from './fairness';
+export { sortRestaurants, filterRestaurants } from './sortRestaurants';
+export { decodePolyline } from './polyline';
 export { hapticLight, hapticMedium, hapticSuccess, hapticSelection } from './haptics';

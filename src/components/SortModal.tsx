@@ -28,6 +28,7 @@ export const SortModal: React.FC<SortModalProps> = ({
     currentSortOption
 }) => {
     const sortOptions: { value: SortOption; label: string; icon: keyof typeof FontAwesome.glyphMap }[] = [
+        { value: 'recommended', label: 'Recommended (fairest, best rated)', icon: 'thumbs-up' },
         { value: 'distance', label: 'Distance (closest first)', icon: 'map-marker' },
         { value: 'rating', label: 'Rating (highest first)', icon: 'star' },
         { value: 'price', label: 'Price (lowest first)', icon: 'dollar' },
