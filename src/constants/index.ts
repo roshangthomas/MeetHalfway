@@ -22,6 +22,7 @@ export {
     ACCESSIBILITY_HINTS,
     NO_RESULTS_COPY,
     DETAIL_COPY,
+    LOCATION_COPY,
     type ErrorMessageKey,
     type InfoMessageKey,
 } from './messages';

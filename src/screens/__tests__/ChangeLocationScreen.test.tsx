@@ -8,7 +8,7 @@ import { ChangeLocationScreen } from '../ChangeLocationScreen';
 import { LocationPermissionScreen } from '../LocationPermissionScreen';
 import { getCurrentLocation } from '../../services/location';
 import { resolveLocation } from '../../services/geocoding';
-import { ERROR_MESSAGES, INFO_MESSAGES } from '../../constants';
+import { ERROR_MESSAGES, INFO_MESSAGES, LOCATION_COPY, MIN_TOUCH_TARGET } from '../../constants';
 import { logger } from '../../utils/logger';
 import type { Location, RootStackParamList } from '../../types';
 
@@ -127,6 +127,24 @@ describe('ChangeLocationScreen', () => {
 
         expect(await screen.findByText(INFO_MESSAGES.CURRENT_LOCATION)).toBeOnTheScreen();
         expect(homeParams(navigationRef)).toEqual({ newLocation: RESOLVED, newAddress: INFO_MESSAGES.CURRENT_LOCATION });
+    });
+
+    it('should label the current-location button and give it at least a 44pt touch target', async () => {
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+
+        const button = await screen.findByRole('button', { name: LOCATION_COPY.USE_CURRENT_LOCATION });
+        expect(button).toHaveStyle({ minHeight: MIN_TOUCH_TARGET });
+    });
+
+    it('should show a failed current-location fix as an alert below the form', async () => {
+        mockGetCurrentLocation.mockRejectedValueOnce(new Error('Location request timed out'));
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+
+        await fireEvent.press(await screen.findByRole('button', { name: LOCATION_COPY.USE_CURRENT_LOCATION }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE);
     });
 
     it('should show a user-facing message instead of a raw error when the lookup fails', async () => {

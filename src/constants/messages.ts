@@ -104,6 +104,37 @@ export const DETAIL_COPY = {
     RETRY_DETAILS_HINT: "Loads this place's hours and phone number again",
 } as const;
 
+/** Location permission and change-location screens. */
+export const LOCATION_COPY = {
+    PERMISSION_TITLE: 'Location Access',
+    PERMISSION_EXPLANATION:
+        "We need your location to find places that are halfway between you and your friend's location.",
+    STEP_ENABLE_TITLE: 'Enable Location Access',
+    OPEN_LOCATION_SETTINGS: 'Open Location Settings',
+    ALREADY_ENABLED: "I've already enabled location",
+    STEP_APPLY_TITLE: 'Apply New Settings',
+    REFRESH_APP: 'Refresh App',
+    GO_BACK: 'Go back',
+    OR: 'OR',
+    SUBMIT_LOCATION: 'Submit Location',
+    ACCESS_REQUIRED_TITLE: 'Location Access Required',
+    ACCESS_REQUIRED_BODY: 'To use your current location, please enable location permissions for this app.',
+    MANUAL_ALTERNATIVE: 'Alternatively, you can manually enter your location below.',
+    YOUR_LOCATION_LABEL: 'Your Location:',
+    SET_MY_LOCATION: 'Set My Location',
+    USE_CURRENT_LOCATION: 'Use My Current Location',
+    ADDRESS_PLACEHOLDER: 'Enter your location...',
+    // Screen-reader wording.
+    a11yStep: (step: number, title: string) => `Step ${step}: ${title}`,
+    OPEN_SETTINGS_HINT: 'Opens the settings where location access is turned on',
+    ALREADY_ENABLED_HINT: 'Goes to the step that applies the new setting',
+    REFRESH_APP_HINT: 'Starts again from the Home screen with location access',
+    GO_BACK_HINT: 'Returns to the step that opens location settings',
+    SUBMIT_HINT: 'Looks up this address and uses it as your starting point',
+    USE_CURRENT_LOCATION_HINT: "Uses this device's location as your starting point",
+    PRECISE_LOCATION_HINT: 'Asks to turn on precise location',
+} as const;
+
 /** Screen-reader labels for controls that have no visible text of their own. */
 export const ACCESSIBILITY_LABELS = {
     MIN_RATING_SLIDER: 'Minimum rating',
