@@ -25,6 +25,37 @@ export const COLORS = {
     BORDER_LIGHT: 'rgba(0, 0, 0, 0.05)',
     OFFLINE_BG: '#b52424',
     HEART: '#FF385C',
+    // Redesign (map-first Home/Loading/Results).
+    /** Pulse ring around the user and midpoint markers. */
+    PULSE_RING: 'rgba(74, 128, 240, 0.35)',
+    /**
+     * Fill behind white text (primary button, selected pins, rank badges). PRIMARY
+     * with HSL lightness lowered just enough for 4.5:1 against white.
+     */
+    PRIMARY_STRONG: '#326FEE',
+    /** Highlighted result row (selected or top of the list). */
+    SELECTED_ROW: '#F5F8FE',
+    // Small coloured text: the design hue with HSL lightness lowered just enough for
+    // 4.5:1 on SURFACE, BACKGROUND and SELECTED_ROW. The design colours stay for fills.
+    // Ratios are checked in src/constants/__tests__/colors.contrast.test.ts.
+    /** PRIMARY (#4A80F0) for small text: links, "Change", "Edit", the user's minutes. */
+    PRIMARY_TEXT: '#2A6AED',
+    /** SUCCESS (#4CAF50) for small text: the fair-split gap label. */
+    SUCCESS_TEXT: '#38813B',
+    /** TEXT_SECONDARY (#757575, 4.3:1 on tints) for small text on BACKGROUND or SELECTED_ROW. */
+    TEXT_SECONDARY_ON_TINT: '#727272',
 } as const;
+
+/**
+ * Small-text versions of PARTICIPANT_COLORS (same order, same hues), for each
+ * person's minutes under the travel split bar.
+ */
+export const PARTICIPANT_TEXT_COLORS = [
+    '#2A6AED', // blue (user), = COLORS.PRIMARY_TEXT
+    '#7159EC', // purple
+    '#38813B', // green, = COLORS.SUCCESS_TEXT
+    '#9F6607', // orange
+    '#DE165A', // pink
+] as const;
 
 export type ColorKey = keyof typeof COLORS;
