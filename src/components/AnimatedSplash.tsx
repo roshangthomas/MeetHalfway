@@ -1,7 +1,12 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import LottieView from 'lottie-react-native';
-import { COLORS, SPACING, FONT_SIZES } from '../constants';
+import { COLORS, SPACING, FONT_SIZES, SPLASH_COPY, Z_INDEX } from '../constants';
+
+const DEFAULT_DURATION_MS = 1000;
+const ANIMATION_SIZE = 150;
+/** Plays the car animation faster than authored so it fits the short splash. */
+const ANIMATION_SPEED = 1.5;
 
 interface AnimatedSplashProps {
     message?: string;
@@ -9,53 +14,49 @@ interface AnimatedSplashProps {
     duration?: number;
 }
 
-export const AnimatedSplash: React.FC<AnimatedSplashProps> = ({
-    message = 'Getting app ready...',
+export const AnimatedSplash = React.memo<AnimatedSplashProps>(({
+    message = SPLASH_COPY.DEFAULT_MESSAGE,
     onAnimationFinish,
-    duration = 1000
+    duration = DEFAULT_DURATION_MS,
 }) => {
-    const animationRef = useRef<LottieView>(null);
-
     useEffect(() => {
-        if (onAnimationFinish) {
-            const timer = setTimeout(() => {
-                onAnimationFinish();
-            }, duration);
-
-            return () => clearTimeout(timer);
+        if (!onAnimationFinish) {
+            return undefined;
         }
+        const timer = setTimeout(onAnimationFinish, duration);
+        return () => clearTimeout(timer);
     }, [onAnimationFinish, duration]);
 
-    // Optimize animation performance
     return (
         <View style={styles.container}>
-            <Text style={styles.title}>Whats Halfway</Text>
+            <Text style={styles.title}>{SPLASH_COPY.TITLE}</Text>
             <LottieView
-                ref={animationRef}
                 source={require('../assets/animations/car-loading.json')}
                 autoPlay
                 loop={false}
                 style={styles.animation}
-                speed={1.5} // Speed up animation
+                speed={ANIMATION_SPEED}
             />
             <Text style={styles.message}>{message}</Text>
         </View>
     );
-};
+});
+
+AnimatedSplash.displayName = 'AnimatedSplash';
 
 const styles = StyleSheet.create({
     container: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: COLORS.WHITE,
         position: 'absolute',
         top: 0,
         left: 0,
         right: 0,
         bottom: 0,
-        zIndex: 999,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: COLORS.WHITE,
+        zIndex: Z_INDEX.SPLASH,
     },
+    // 24pt bold counts as large text, so PRIMARY (3.7:1 on white) meets AA.
     title: {
         fontSize: FONT_SIZES.XXL,
         fontWeight: 'bold',
@@ -63,12 +64,12 @@ const styles = StyleSheet.create({
         marginBottom: SPACING.LARGE,
     },
     animation: {
-        width: 150,
-        height: 150,
+        width: ANIMATION_SIZE,
+        height: ANIMATION_SIZE,
     },
     message: {
         marginTop: SPACING.LARGE,
         fontSize: FONT_SIZES.LARGE,
         color: COLORS.TEXT,
     },
-}); 
+});

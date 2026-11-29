@@ -1,14 +1,15 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { BORDER_RADIUS, COLORS, FAIRNESS_LABELS, FONT_SIZES, SPACING } from '../constants';
+import { ACCESSIBILITY_LABELS, BORDER_RADIUS, COLORS, FAIRNESS_LABELS, FONT_SIZES, SPACING } from '../constants';
 import { FairnessLevel } from '../types';
 import { getFairnessLevel } from '../utils/fairness';
 
 type KnownFairnessLevel = Exclude<FairnessLevel, 'unknown'>;
 
+/** Fills behind the white label, each at least 4.5:1 (SUCCESS and WARNING themselves are not). */
 const BADGE_COLORS: Record<KnownFairnessLevel, string> = {
-    'very-fair': COLORS.SUCCESS,
-    fair: COLORS.WARNING,
+    'very-fair': COLORS.SUCCESS_TEXT,
+    fair: COLORS.WARNING_TEXT,
     uneven: COLORS.ERROR,
 };
 
@@ -31,7 +32,7 @@ export const FairnessBadge = React.memo<FairnessBadgeProps>(({ maxTimeDifference
             style={[styles.badge, { backgroundColor: BADGE_COLORS[level] }, style]}
             accessible
             accessibilityRole="text"
-            accessibilityLabel={`Fairness: ${label}`}
+            accessibilityLabel={ACCESSIBILITY_LABELS.fairness(label)}
         >
             <Text style={styles.text}>{label}</Text>
         </View>
@@ -47,7 +48,7 @@ const styles = StyleSheet.create({
         borderRadius: BORDER_RADIUS.XL,
     },
     text: {
-        color: COLORS.SURFACE,
+        color: COLORS.WHITE,
         fontSize: FONT_SIZES.SMALL,
         fontWeight: '600',
     },

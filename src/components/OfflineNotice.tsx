@@ -6,6 +6,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { COLORS, ERROR_MESSAGES, FONT_SIZES, SPACING } from '../constants';
 
 const OFFLINE_ANNOUNCEMENT = `${ERROR_MESSAGES.OFFLINE_TITLE}. ${ERROR_MESSAGES.OFFLINE_BODY}`;
+const ICON_SIZE = 16;
 
 export const OfflineNotice: React.FC = () => {
     const [isConnected, setIsConnected] = useState<boolean>(true);
@@ -37,7 +38,7 @@ export const OfflineNotice: React.FC = () => {
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
         >
-            <FontAwesome name="wifi" size={16} color={COLORS.WHITE} />
+            <FontAwesome name="wifi" size={ICON_SIZE} color={COLORS.WHITE} />
             <View style={styles.textContainer}>
                 <Text style={styles.title}>{ERROR_MESSAGES.OFFLINE_TITLE}</Text>
                 <Text style={styles.subtitle}>{ERROR_MESSAGES.OFFLINE_BODY}</Text>
@@ -65,8 +66,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     subtitle: {
-        color: 'rgba(255,255,255,0.8)',
+        color: COLORS.OFFLINE_TEXT_SECONDARY,
         fontSize: FONT_SIZES.SMALL,
-        marginTop: 2,
     },
 });

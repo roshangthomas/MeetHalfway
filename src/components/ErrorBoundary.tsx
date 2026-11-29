@@ -85,8 +85,9 @@ const styles = StyleSheet.create({
         color: COLORS.TEXT,
         marginBottom: SPACING.SMALL,
     },
+    // TEXT_SECONDARY is 4.4:1 on BACKGROUND; the tint-safe grey passes AA.
     errorText: {
-        color: COLORS.TEXT_SECONDARY,
+        color: COLORS.TEXT_SECONDARY_ON_TINT,
         textAlign: 'center',
         marginBottom: SPACING.XL,
         fontSize: FONT_SIZES.LARGE,
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     retryButtonText: {
-        color: COLORS.SURFACE,
+        color: COLORS.WHITE,
         fontSize: FONT_SIZES.LARGE,
         fontWeight: '600',
     },
