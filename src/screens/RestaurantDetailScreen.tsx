@@ -10,6 +10,7 @@ import {
     INFO_MESSAGES,
     SCREEN_SAFE_AREA_EDGES,
     SEARCH_COPY,
+    TYPE_SCALE,
 } from '../constants';
 import { getSpecificType, renderPriceLevelText, toUserMessage } from '../utils';
 import { RatingDisplay } from '../components/RatingDisplay';
@@ -24,8 +25,6 @@ import type { RootStackParamList } from '../types';
 import { styles } from '../styles/RestaurantDetail.styles';
 
 type RestaurantDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'RestaurantDetail'>;
-
-const RATING_SIZE = 15;
 
 export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ route }) => {
     const { restaurant, participants, travelMode = 'driving' } = route.params;
@@ -91,7 +90,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                             <RatingDisplay
                                 rating={place.rating ?? undefined}
                                 totalRatings={place.totalRatings ?? undefined}
-                                size={RATING_SIZE}
+                                size={TYPE_SCALE.BODY}
                             />
                             {priceText ? (
                                 <Text style={styles.infoText}>{`${SEARCH_COPY.DETAIL_SEPARATOR}${priceText}`}</Text>
