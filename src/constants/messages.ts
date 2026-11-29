@@ -76,30 +76,6 @@ export const NO_RESULTS_COPY = {
     TRY_AGAIN_HINT: 'Returns to your search with the same people and settings',
 } as const;
 
-/** The results filter sheet. */
-export const FILTER_COPY = {
-    TITLE: 'Filter Restaurants',
-    MIN_RATING: 'Minimum Rating',
-    starsOrMore: (stars: number) => (stars === 1 ? '1 star or more' : `${stars} stars or more`),
-    MIN_REVIEWS: 'Minimum Reviews',
-    REVIEWS_PLACEHOLDER: '0',
-    REVIEWS_OR_MORE: 'reviews or more',
-    MAX_PRICE: 'Maximum Price Level',
-    PRICE_SYMBOL: '$',
-    /** Screen-reader value of the price slider: "2 of 4". */
-    priceLevelOf: (level: number, max: number) => `${level} of ${max}`,
-    RESET: 'Reset',
-    APPLY: 'Apply Filters',
-    // Units the sliders' native accessibility speaks after the value ("3 stars", "1 dollar sign").
-    RATING_UNITS: 'stars',
-    PRICE_UNITS: 'dollar signs',
-} as const;
-
-export const SPLASH_COPY = {
-    TITLE: 'Whats Halfway',
-    DEFAULT_MESSAGE: 'Getting app ready...',
-} as const;
-
 /** Screen-reader labels for controls that have no visible text of their own. */
 export const ACCESSIBILITY_LABELS = {
     MIN_RATING_SLIDER: 'Minimum rating',
@@ -123,6 +99,30 @@ export const ACCESSIBILITY_LABELS = {
 export const ACCESSIBILITY_HINTS = {
     RETRY_LOCATION: 'Tries to detect your location again',
     ENTER_LOCATION_MANUALLY: 'Opens a screen where you can type your starting address',
+} as const;
+
+/** The results filter sheet. */
+export const FILTER_COPY = {
+    TITLE: 'Filter Restaurants',
+    MIN_RATING: 'Minimum Rating',
+    starsOrMore: (stars: number) => (stars === 1 ? '1 star or more' : `${stars} stars or more`),
+    MIN_REVIEWS: 'Minimum Reviews',
+    REVIEWS_PLACEHOLDER: '0',
+    REVIEWS_OR_MORE: 'reviews or more',
+    MAX_PRICE: 'Maximum Price Level',
+    PRICE_SYMBOL: '$',
+    /** Screen-reader value of the price slider: "2 of 4". */
+    priceLevelOf: (level: number, max: number) => `${level} of ${max}`,
+    RESET: 'Reset',
+    APPLY: 'Apply Filters',
+    // Units the sliders' native accessibility speaks after the value ("3 stars", "1 dollar sign").
+    RATING_UNITS: 'stars',
+    PRICE_UNITS: 'dollar signs',
+} as const;
+
+export const SPLASH_COPY = {
+    TITLE: 'Whats Halfway',
+    DEFAULT_MESSAGE: 'Getting app ready...',
 } as const;
 
 export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;
