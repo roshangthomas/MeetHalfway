@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     View,
     Text,
@@ -15,19 +15,19 @@ import { LoadingOverlay } from '../components/LoadingOverlay';
 import {
     getCurrentLocation,
 } from '../services/location';
-import { Location, RootStackParamList } from '../types';
+import { RootStackParamList } from '../types';
 import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
+import { ERROR_MESSAGES, INFO_MESSAGES, COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as ExpoLocation from 'expo-location';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocationPermission } from '../hooks/useLocationPermission';
-import { logger, resolveLocation } from '../utils';
+import { areLocationServicesEnabled, useLocationPermission } from '../hooks/useLocationPermission';
+import { logger, resolveLocation, toUserMessage } from '../utils';
 
 type ChangeLocationScreenProps = NativeStackScreenProps<RootStackParamList, 'ChangeLocation'>;
 
 export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navigation, route }) => {
-    const [userAddress, setUserAddress] = useState('');
+    const [userAddress, setUserAddress] = useState(route.params?.previousAddress ?? '');
     const [userPlaceId, setUserPlaceId] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -42,6 +42,12 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     const scrollViewRef = useRef<ScrollViewInstance>(null);
     const locationInputRef = useRef<ViewInstance>(null);
+    // Bumped when the screen loses focus, so lookups that finish afterwards are dropped.
+    const requestIdRef = useRef(0);
+
+    useFocusEffect(useCallback(() => () => {
+        requestIdRef.current += 1;
+    }, []));
 
     useEffect(() => {
         if (route.params?.permissionDenied) {
@@ -51,7 +57,7 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     useEffect(() => {
         const checkLocationServices = async () => {
-            const enabled = await ExpoLocation.hasServicesEnabledAsync();
+            const enabled = await areLocationServicesEnabled();
             if (!enabled) {
                 setPermissionStatus('denied');
             }
@@ -72,28 +78,32 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
     };
 
     const getUserLocation = async () => {
+        requestIdRef.current += 1;
+        const requestId = requestIdRef.current;
         setLoading(true);
         try {
             const status = await checkPermission();
+            if (requestId !== requestIdRef.current) return;
 
             if (status === 'denied') {
-                throw new Error(ERROR_MESSAGES.LOCATION_PERMISSION_DENIED);
+                setPermissionStatus('denied');
+                setError(ERROR_MESSAGES.LOCATION_PERMISSION_DENIED);
+                return;
             }
 
-            const location = await getCurrentLocation();
+            const location = await getCurrentLocation(status);
+            if (requestId !== requestIdRef.current) return;
             setError(null);
 
             navigation.popTo('Home', {
                 newLocation: location,
-                newAddress: "Current Location"
+                newAddress: INFO_MESSAGES.CURRENT_LOCATION,
             });
 
         } catch (err) {
+            if (requestId !== requestIdRef.current) return;
             logger.error('Failed to get user location:', err);
-            if (err instanceof Error && err.message === ERROR_MESSAGES.LOCATION_PERMISSION_DENIED) {
-                setPermissionStatus('denied');
-            }
-            setError(err instanceof Error ? err.message : ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE);
+            setError(toUserMessage(err, ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE));
         } finally {
             setLoading(false);
         }
@@ -101,15 +111,18 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     const handleUserAddressSubmit = async () => {
         if (!userAddress.trim()) {
-            setError('Please enter your location');
+            setError(ERROR_MESSAGES.ENTER_YOUR_LOCATION);
             return;
         }
 
+        requestIdRef.current += 1;
+        const requestId = requestIdRef.current;
         setLoading(true);
         setError(null);
 
         try {
             const geocodedLocation = await resolveLocation(userAddress, userPlaceId);
+            if (requestId !== requestIdRef.current) return;
 
             navigation.popTo('Home', {
                 newLocation: geocodedLocation,
@@ -117,8 +130,9 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
             });
 
         } catch (err) {
+            if (requestId !== requestIdRef.current) return;
             logger.error('Failed to geocode user address:', err);
-            setError(err instanceof Error ? err.message : ERROR_MESSAGES.GEOCODING_FAILED);
+            setError(toUserMessage(err, ERROR_MESSAGES.GEOCODING_FAILED));
         } finally {
             setLoading(false);
         }
@@ -126,9 +140,10 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
 
     const handlePreciseLocationPrompt = () => {
         promptForPreciseLocation((location) => {
+            if (!navigation.isFocused()) return;
             navigation.popTo('Home', {
                 newLocation: location,
-                newAddress: "Current Location"
+                newAddress: INFO_MESSAGES.CURRENT_LOCATION,
             });
         });
     };

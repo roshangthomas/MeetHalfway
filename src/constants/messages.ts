@@ -16,6 +16,7 @@ export const ERROR_MESSAGES = {
     DIRECTIONS_FAILED: 'Failed to calculate directions. Please try a different location or travel mode.',
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
     LOCATION_TIMEOUT: 'Finding your location took too long. Try again or enter your location manually.',
+    ENTER_YOUR_LOCATION: 'Please enter your location.',
 } as const;
 
 export const INFO_MESSAGES = {

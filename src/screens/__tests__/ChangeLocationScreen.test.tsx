@@ -1,0 +1,168 @@
+import React from 'react';
+import { Text } from 'react-native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ChangeLocationScreen } from '../ChangeLocationScreen';
+import { LocationPermissionScreen } from '../LocationPermissionScreen';
+import { getCurrentLocation } from '../../services/location';
+import { resolveLocation } from '../../utils/geocoding';
+import { ERROR_MESSAGES, INFO_MESSAGES } from '../../constants';
+import { logger } from '../../utils/logger';
+import type { Location, RootStackParamList } from '../../types';
+
+const mockOpenSettings = jest.fn(() => Promise.resolve());
+
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../components/LoadingOverlay', () => ({ LoadingOverlay: () => null }));
+jest.mock('../../components/LocationInput', () => {
+    const { TextInput: MockTextInput } = jest.requireActual<typeof import('react-native')>('react-native');
+    return {
+        LocationInput: ({ value, onChangeText }: { value: string | null; onChangeText: (text: string) => void }) => (
+            <MockTextInput accessibilityLabel="Your location" value={value ?? ''} onChangeText={onChangeText} />
+        ),
+    };
+});
+jest.mock('../../hooks/useLocationPermission', () => ({
+    areLocationServicesEnabled: jest.fn(() => Promise.resolve(true)),
+    useLocationPermission: () => ({
+        permissionStatus: 'granted',
+        setPermissionStatus: jest.fn(),
+        checkPermission: jest.fn(() => Promise.resolve('granted')),
+        promptForPreciseLocation: jest.fn(),
+        openSettings: mockOpenSettings,
+    }),
+}));
+jest.mock('../../services/location', () => ({ getCurrentLocation: jest.fn() }));
+jest.mock('../../utils/geocoding', () => ({ resolveLocation: jest.fn() }));
+
+const mockResolveLocation = jest.mocked(resolveLocation);
+const mockGetCurrentLocation = jest.mocked(getCurrentLocation);
+const RESOLVED: Location = { latitude: 40.7128, longitude: -74.006 };
+
+function deferred<T>() {
+    let resolve: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((res) => {
+        resolve = res;
+    });
+    return { promise, resolve };
+}
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const HomeStub = ({ route }: NativeStackScreenProps<RootStackParamList, 'Home'>) => (
+    <Text>{route.params?.newAddress ?? 'Home'}</Text>
+);
+
+type TestNavigationRef = ReturnType<typeof createNavigationContainerRef<RootStackParamList>>;
+
+async function renderStack(navigationRef: TestNavigationRef) {
+    await render(
+        <NavigationContainer ref={navigationRef}>
+            <Stack.Navigator initialRouteName="Home">
+                <Stack.Screen name="Home" component={HomeStub} />
+                <Stack.Screen name="ChangeLocation" component={ChangeLocationScreen} />
+                <Stack.Screen name="LocationPermission" component={LocationPermissionScreen} />
+            </Stack.Navigator>
+        </NavigationContainer>
+    );
+}
+
+async function openChangeLocation(navigationRef: TestNavigationRef, previousAddress = '') {
+    await renderStack(navigationRef);
+    await act(async () => navigationRef.navigate('ChangeLocation', { previousLocation: null, previousAddress }));
+}
+
+const homeParams = (navigationRef: TestNavigationRef) => navigationRef.getRootState()?.routes[0].params;
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+});
+
+describe('ChangeLocationScreen', () => {
+    it('should prefill the field with the previous address', async () => {
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+        await openChangeLocation(navigationRef, '1 Main St');
+
+        expect(await screen.findByLabelText('Your location')).toHaveDisplayValue('1 Main St');
+    });
+
+    it('should ignore an address lookup that finishes after the user went back', async () => {
+        const lookup = deferred<Location>();
+        mockResolveLocation.mockReturnValueOnce(lookup.promise);
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+        await fireEvent.changeText(await screen.findByLabelText('Your location'), '1 Main St');
+        // userEvent does not wait for the async handler, so the lookup stays in flight.
+        await userEvent.setup().press(screen.getByText('Set My Location'));
+
+        await act(async () => navigationRef.goBack());
+        await act(async () => lookup.resolve(RESOLVED));
+
+        await waitFor(() => expect(navigationRef.getCurrentRoute()?.name).toBe('Home'));
+        expect(homeParams(navigationRef)).toBeUndefined();
+    });
+
+    it('should ignore a current-location fix that arrives after the user went back', async () => {
+        const fix = deferred<Location>();
+        mockGetCurrentLocation.mockReturnValueOnce(fix.promise);
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+        await userEvent.setup().press(await screen.findByText('Use My Current Location'));
+
+        await act(async () => navigationRef.goBack());
+        await act(async () => fix.resolve(RESOLVED));
+
+        expect(homeParams(navigationRef)).toBeUndefined();
+    });
+
+    it('should return the current location to Home with the current-location label', async () => {
+        mockGetCurrentLocation.mockResolvedValueOnce(RESOLVED);
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+
+        await fireEvent.press(await screen.findByText('Use My Current Location'));
+
+        expect(await screen.findByText(INFO_MESSAGES.CURRENT_LOCATION)).toBeOnTheScreen();
+        expect(homeParams(navigationRef)).toEqual({ newLocation: RESOLVED, newAddress: INFO_MESSAGES.CURRENT_LOCATION });
+    });
+
+    it('should show a user-facing message instead of a raw error when the lookup fails', async () => {
+        mockResolveLocation.mockRejectedValueOnce(new Error('Request failed with status code 403'));
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await openChangeLocation(navigationRef);
+        await fireEvent.changeText(await screen.findByLabelText('Your location'), '1 Main St');
+
+        await fireEvent.press(screen.getByText('Set My Location'));
+
+        expect(await screen.findByText(ERROR_MESSAGES.GEOCODING_FAILED)).toBeOnTheScreen();
+        expect(screen.queryByText(/403/)).toBeNull();
+    });
+});
+
+describe('LocationPermissionScreen', () => {
+    it('should open the settings that fix location access', async () => {
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await renderStack(navigationRef);
+        await act(async () => navigationRef.navigate('LocationPermission'));
+
+        await fireEvent.press(await screen.findByText('Open Location Settings'));
+
+        expect(mockOpenSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('should show a user-facing message instead of a raw error when the manual address fails', async () => {
+        mockResolveLocation.mockRejectedValueOnce(new Error('Request failed with status code 403'));
+        const navigationRef = createNavigationContainerRef<RootStackParamList>();
+        await renderStack(navigationRef);
+        await act(async () => navigationRef.navigate('LocationPermission'));
+        await fireEvent.changeText(await screen.findByLabelText('Your location'), '1 Main St');
+
+        await fireEvent.press(screen.getByText('Submit Location'));
+
+        expect(await screen.findByText(ERROR_MESSAGES.GEOCODING_FAILED)).toBeOnTheScreen();
+        expect(screen.queryByText(/403/)).toBeNull();
+    });
+});

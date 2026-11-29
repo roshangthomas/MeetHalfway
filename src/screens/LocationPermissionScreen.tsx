@@ -5,11 +5,8 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
-  Linking,
-  Alert,
   StyleSheet,
   AppState,
-  Keyboard,
   KeyboardAvoidingView,
   Dimensions
 } from 'react-native';
@@ -20,10 +17,11 @@ import { styles } from '../styles/App.styles';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { LoadingOverlay } from '../components/LoadingOverlay';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { RootStackParamList, Location as LocationType } from '../types';
+import { RootStackParamList } from '../types';
 import { ERROR_MESSAGES, COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { Ionicons } from '@expo/vector-icons';
-import { logger, resolveLocation } from '../utils';
+import { logger, resolveLocation, toUserMessage } from '../utils';
+import { useLocationPermission } from '../hooks/useLocationPermission';
 
 type LocationPermissionScreenProps = NativeStackScreenProps<RootStackParamList, 'LocationPermission'>;
 
@@ -36,6 +34,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
   const [currentStep, setCurrentStep] = useState(1);
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const inputContainerRef = useRef<ViewInstance>(null);
+  const { openSettings } = useLocationPermission();
 
   useEffect(() => {
     if (settingsOpened) {
@@ -68,12 +67,9 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
     }, 100);
   };
 
+  // Device Location Services settings when they are off, otherwise this app's permission settings.
   const openLocationSettings = () => {
-    if (Platform.OS === 'ios') {
-      Linking.openURL('app-settings:');
-    } else {
-      Linking.openSettings();
-    }
+    openSettings();
     setSettingsOpened(true);
   };
 
@@ -86,7 +82,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
 
   const handleUserAddressSubmit = async () => {
     if (!userAddress.trim()) {
-      setError('Please enter your location');
+      setError(ERROR_MESSAGES.ENTER_YOUR_LOCATION);
       return;
     }
 
@@ -111,7 +107,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
 
     } catch (error) {
       logger.error('Failed to geocode user address:', error);
-      setError(error instanceof Error ? error.message : ERROR_MESSAGES.GEOCODING_FAILED);
+      setError(toUserMessage(error, ERROR_MESSAGES.GEOCODING_FAILED));
     } finally {
       setLoading(false);
     }
@@ -144,7 +140,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
               onPress={() => setCurrentStep(2)}
             >
               <Text style={localStyles.textLinkText}>
-                I've already enabled location
+                I&apos;ve already enabled location
               </Text>
             </TouchableOpacity>
           </View>
@@ -208,7 +204,7 @@ export function LocationPermissionScreen({ navigation }: LocationPermissionScree
             </View>
 
             <Text style={localStyles.explanationText}>
-              We need your location to find places that are halfway between you and your friend's location.
+              We need your location to find places that are halfway between you and your friend&apos;s location.
             </Text>
 
             {renderStepContent()}
