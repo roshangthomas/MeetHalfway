@@ -7,6 +7,7 @@ export {
     INFO_MESSAGES,
     ACCESSIBILITY_LABELS,
     ACTION_LABELS,
+    ACCESSIBILITY_HINTS,
     type ErrorMessageKey,
     type InfoMessageKey,
 } from './messages';

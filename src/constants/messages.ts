@@ -24,18 +24,27 @@ export const INFO_MESSAGES = {
     LOADING_DETAILS: 'Loading details...',
     PRECISE_LOCATION_TITLE: 'Precise Location Needed',
     PRECISE_LOCATION_BODY: 'For better accuracy, please enable precise location in your device settings.',
+    /** Shown for (and passed back from ChangeLocation as) the device's own location. */
+    CURRENT_LOCATION: 'Current Location',
 } as const;
 
 /** Labels for buttons and other actions. */
 export const ACTION_LABELS = {
     CANCEL: 'Cancel',
     OPEN_SETTINGS: 'Open Settings',
+    TRY_AGAIN: 'Try Again',
+    ENTER_LOCATION_MANUALLY: 'Enter Location Manually',
 } as const;
 
 /** Screen-reader labels for controls that have no visible text of their own. */
 export const ACCESSIBILITY_LABELS = {
     MIN_RATING_SLIDER: 'Minimum rating',
     MAX_PRICE_SLIDER: 'Maximum price level',
+} as const;
+
+export const ACCESSIBILITY_HINTS = {
+    RETRY_LOCATION: 'Tries to detect your location again',
+    ENTER_LOCATION_MANUALLY: 'Opens a screen where you can type your starting address',
 } as const;
 
 export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;
