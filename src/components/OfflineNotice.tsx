@@ -1,17 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { FontAwesome } from '@expo/vector-icons';
 import { COLORS, ERROR_MESSAGES, FONT_SIZES, SPACING } from '../constants';
 
+const OFFLINE_ANNOUNCEMENT = `${ERROR_MESSAGES.OFFLINE_TITLE}. ${ERROR_MESSAGES.OFFLINE_BODY}`;
+
 export const OfflineNotice: React.FC = () => {
     const [isConnected, setIsConnected] = useState<boolean>(true);
+    const wasConnectedRef = useRef(true);
     const insets = useSafeAreaInsets();
 
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener((state: NetInfoState) => {
-            setIsConnected(state.isConnected ?? true);
+            const connected = state.isConnected ?? true;
+            // The live region below only reaches TalkBack; VoiceOver needs an explicit announcement.
+            if (wasConnectedRef.current && !connected) {
+                AccessibilityInfo.announceForAccessibility(OFFLINE_ANNOUNCEMENT);
+            }
+            wasConnectedRef.current = connected;
+            setIsConnected(connected);
         });
 
         return () => unsubscribe();

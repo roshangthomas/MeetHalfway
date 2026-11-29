@@ -1,7 +1,9 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { OfflineNotice } from '../OfflineNotice';
+import { ERROR_MESSAGES } from '../../constants';
 
 type NetInfoListener = (state: Pick<NetInfoState, 'isConnected'>) => void;
 
@@ -25,8 +27,11 @@ async function setConnected(isConnected: boolean) {
     await act(async () => mockListeners.forEach((listener) => listener({ isConnected })));
 }
 
+const announce = jest.mocked(AccessibilityInfo.announceForAccessibility);
+
 beforeEach(() => {
     mockListeners.length = 0;
+    announce.mockClear();
 });
 
 describe('OfflineNotice', () => {
@@ -54,5 +59,33 @@ describe('OfflineNotice', () => {
         await unmount();
 
         expect(unsubscribe).toHaveBeenCalled();
+    });
+
+    it('should announce the lost connection once when going offline, for VoiceOver', async () => {
+        await render(<OfflineNotice />);
+        await setConnected(true);
+
+        await setConnected(false);
+        await setConnected(false);
+
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledWith(expect.stringContaining(ERROR_MESSAGES.OFFLINE_TITLE));
+    });
+
+    it('should not announce anything on mount while online', async () => {
+        await render(<OfflineNotice />);
+        await setConnected(true);
+
+        expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('should announce again after the connection comes back and drops again', async () => {
+        await render(<OfflineNotice />);
+
+        await setConnected(false);
+        await setConnected(true);
+        await setConnected(false);
+
+        expect(announce).toHaveBeenCalledTimes(2);
     });
 });
