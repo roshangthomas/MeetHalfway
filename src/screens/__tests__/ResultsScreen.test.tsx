@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Participant, ParticipantTravel, Restaurant, RootStackParamList } from '../../types';
+import { SavedPlacesProvider } from '../../providers/SavedPlacesProvider';
 import { ResultsScreen } from '../ResultsScreen';
 
 jest.mock('@expo/vector-icons', () => jest.requireActual('../../test-utils/vectorIcons'));
@@ -79,13 +80,15 @@ const renderResults = async () => {
     await render(
         <GestureHandlerRootView>
             <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
-                <NavigationContainer ref={navigationRef}>
-                    <Stack.Navigator initialRouteName="Home">
-                        <Stack.Screen name="Home" component={HomeStub} />
-                        <Stack.Screen name="Results" component={ResultsScreen} />
-                        <Stack.Screen name="RestaurantDetail" component={DetailStub} />
-                    </Stack.Navigator>
-                </NavigationContainer>
+                <SavedPlacesProvider>
+                    <NavigationContainer ref={navigationRef}>
+                        <Stack.Navigator initialRouteName="Home">
+                            <Stack.Screen name="Home" component={HomeStub} />
+                            <Stack.Screen name="Results" component={ResultsScreen} />
+                            <Stack.Screen name="RestaurantDetail" component={DetailStub} />
+                        </Stack.Navigator>
+                    </NavigationContainer>
+                </SavedPlacesProvider>
             </SafeAreaProvider>
         </GestureHandlerRootView>,
     );
