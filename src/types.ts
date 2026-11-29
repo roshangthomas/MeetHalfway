@@ -84,7 +84,8 @@ export const PLACE_CATEGORY_LABELS: Record<PlaceCategory, string> = {
 export const MIN_CATEGORIES = 1;
 export const MAX_CATEGORIES = Object.keys(PLACE_CATEGORY_LABELS).length;
 
-export type SortOption = 'recommended' | 'distance' | 'rating' | 'price' | 'travelTimeDiff';
+/** Results sort chips: Best match, Fairest, Top rated. */
+export type SortOption = 'recommended' | 'travelTimeDiff' | 'rating';
 
 export type FairnessLevel = 'very-fair' | 'fair' | 'uneven' | 'unknown';
 
@@ -99,6 +100,8 @@ export type RootStackParamList = {
         /** The point the venues were searched around. */
         searchCenter: Location;
         travelMode: TravelMode;
+        /** Categories searched, for the summary bar; omitted, it shows the travel mode only. */
+        categories?: PlaceCategory[];
     };
     RestaurantDetail: {
         restaurant: Restaurant;

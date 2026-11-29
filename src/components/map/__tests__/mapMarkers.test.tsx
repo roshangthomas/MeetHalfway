@@ -145,7 +145,7 @@ describe('ResultPin', () => {
         const onPress = jest.fn();
         await renderPin({ onPress });
 
-        fireEvent.press(screen.getByLabelText('1. The Craft Bar'));
+        await fireEvent.press(screen.getByLabelText('1. The Craft Bar'));
 
         expect(onPress).toHaveBeenCalledWith('place-1');
     });

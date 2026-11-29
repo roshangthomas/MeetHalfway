@@ -67,4 +67,49 @@ describe('useMarkerViewTracking', () => {
 
         expect(result.current).toBe(false);
     });
+
+    it('should track for the full settle window when a pulse stops on a look that had settled before', async () => {
+        const { result, rerender } = await renderTracking({ visualKey: 'a', isAnimating: false });
+        await act(async () => {
+            jest.advanceTimersByTime(MARKER_SETTLE_MS);
+        });
+        await rerender({ visualKey: 'a', isAnimating: true });
+
+        await rerender({ visualKey: 'a', isAnimating: false });
+        expect(result.current).toBe(true);
+
+        await act(async () => {
+            jest.advanceTimersByTime(MARKER_SETTLE_MS - 1);
+        });
+        expect(result.current).toBe(true);
+
+        await act(async () => {
+            jest.advanceTimersByTime(1);
+        });
+        expect(result.current).toBe(false);
+    });
+
+    it('should track for the full settle window when the look changes and quickly changes back', async () => {
+        const { result, rerender } = await renderTracking({ visualKey: 'a', isAnimating: false });
+        await act(async () => {
+            jest.advanceTimersByTime(MARKER_SETTLE_MS);
+        });
+        await rerender({ visualKey: 'b', isAnimating: false });
+        await act(async () => {
+            jest.advanceTimersByTime(MARKER_SETTLE_MS / 2);
+        });
+
+        await rerender({ visualKey: 'a', isAnimating: false });
+        expect(result.current).toBe(true);
+
+        await act(async () => {
+            jest.advanceTimersByTime(MARKER_SETTLE_MS - 1);
+        });
+        expect(result.current).toBe(true);
+
+        await act(async () => {
+            jest.advanceTimersByTime(1);
+        });
+        expect(result.current).toBe(false);
+    });
 });

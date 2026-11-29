@@ -16,14 +16,10 @@ const compareKnownFirst = (a: number | null, b: number | null, direction: Direct
     return direction === 'asc' ? a - b : b - a;
 };
 
-const userDistance = (restaurant: Restaurant): number | null => restaurant.travel[0]?.distanceMeters ?? null;
-
 const COMPARATORS: Record<SortOption, (a: Restaurant, b: Restaurant) => number> = {
     recommended: (a, b) => b.score - a.score,
-    distance: (a, b) => compareKnownFirst(userDistance(a), userDistance(b), 'asc'),
-    rating: (a, b) => compareKnownFirst(a.rating, b.rating, 'desc'),
-    price: (a, b) => compareKnownFirst(a.priceLevel, b.priceLevel, 'asc'),
     travelTimeDiff: (a, b) => compareKnownFirst(a.maxTimeDifference, b.maxTimeDifference, 'asc'),
+    rating: (a, b) => compareKnownFirst(a.rating, b.rating, 'desc'),
 };
 
 /** Returns a new, sorted list; ties keep their ranking order. */
