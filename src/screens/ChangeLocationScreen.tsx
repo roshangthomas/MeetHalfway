@@ -1,57 +1,37 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import {
-    View,
-    Text,
-    TouchableOpacity,
-    ScrollView,
-    Platform,
-    KeyboardAvoidingView,
-} from 'react-native';
-import type { ScrollViewInstance, ViewInstance } from 'react-native';
+import React, { useCallback, useEffect } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LocationInput } from '../components/LocationInput';
+import { Ionicons } from '@expo/vector-icons';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { COLORS, ERROR_MESSAGES, INFO_MESSAGES, LOCATION_COPY, SCREEN_SAFE_AREA_EDGES } from '../constants';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { LoadingOverlay } from '../components/LoadingOverlay';
-import {
-    getCurrentLocation,
-} from '../services/location';
-import { RootStackParamList } from '../types';
-import { styles } from '../styles/App.styles';
-import { ERROR_MESSAGES, INFO_MESSAGES, COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import { LocationErrorText, ManualLocationForm } from '../components/location';
+import { LOCATION_ICON_SIZE } from '../components/location/locationLayout';
+import { getCurrentLocation } from '../services/location';
 import { areLocationServicesEnabled, useLocationPermission } from '../hooks/useLocationPermission';
 import { useKeyboardVerticalOffset } from '../hooks/useKeyboardVerticalOffset';
-import { logger, toUserMessage } from '../utils';
-import { resolveLocation } from '../services/geocoding';
+import { useLocationRequest, type LocationRequestFailure } from '../hooks/useLocationRequest';
+import { useScrollFieldIntoView } from '../hooks/useScrollFieldIntoView';
+import type { Location, RootStackParamList } from '../types';
+import { styles } from '../styles/LocationScreens.styles';
 
 type ChangeLocationScreenProps = NativeStackScreenProps<RootStackParamList, 'ChangeLocation'>;
 
+const CURRENT_LOCATION_FAILURE: LocationRequestFailure = {
+    fallbackMessage: ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE,
+    logMessage: 'Failed to get user location:',
+};
+
 export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navigation, route }) => {
-    const [userAddress, setUserAddress] = useState(route.params?.previousAddress ?? '');
-    const [userPlaceId, setUserPlaceId] = useState<string | null>(null);
-    const [userSessionToken, setUserSessionToken] = useState<string | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    const {
-        permissionStatus,
-        setPermissionStatus,
-        checkPermission,
-        promptForPreciseLocation,
-        openSettings,
-    } = useLocationPermission();
-
+    const { permissionStatus, setPermissionStatus, checkPermission, promptForPreciseLocation, openSettings } =
+        useLocationPermission();
     const keyboardVerticalOffset = useKeyboardVerticalOffset();
-    const scrollViewRef = useRef<ScrollViewInstance>(null);
-    const locationInputRef = useRef<ViewInstance>(null);
-    // Bumped when the screen loses focus, so lookups that finish afterwards are dropped.
-    const requestIdRef = useRef(0);
-
-    useFocusEffect(useCallback(() => () => {
-        requestIdRef.current += 1;
-    }, []));
+    // Shared by the address lookup and the device fix: starting one, or leaving the screen,
+    // makes the other's result stale.
+    const request = useLocationRequest();
+    const { run, setError } = request;
+    const { scrollViewRef, fieldRef, scrollFieldIntoView } = useScrollFieldIntoView();
 
     useEffect(() => {
         if (route.params?.permissionDenied) {
@@ -66,190 +46,121 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
                 setPermissionStatus('denied');
             }
         };
-
         checkLocationServices();
     }, [setPermissionStatus]);
 
-    const handleLocationFocus = () => {
-        setTimeout(() => {
-            if (locationInputRef.current && scrollViewRef.current) {
-                locationInputRef.current.measureInWindow((x, y, width, height) => {
-                    const yOffset = y + 150;
-                    scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
-                });
-            }
-        }, 300);
-    };
+    // popTo returns to the existing Home, so its participants and settings are kept.
+    const returnToHome = useCallback(
+        (location: Location, address: string) => {
+            navigation.popTo('Home', { newLocation: location, newAddress: address });
+        },
+        [navigation]
+    );
 
-    const getUserLocation = async () => {
-        requestIdRef.current += 1;
-        const requestId = requestIdRef.current;
-        setLoading(true);
-        try {
-            const status = await checkPermission();
-            if (requestId !== requestIdRef.current) return;
+    const handleUseCurrentLocation = useCallback(
+        () =>
+            run(async (isCurrent) => {
+                const status = await checkPermission();
+                if (!isCurrent()) return;
 
-            if (status === 'denied') {
-                setPermissionStatus('denied');
-                setError(ERROR_MESSAGES.LOCATION_PERMISSION_DENIED);
-                return;
-            }
+                if (status === 'denied') {
+                    setPermissionStatus('denied');
+                    setError(ERROR_MESSAGES.LOCATION_PERMISSION_DENIED);
+                    return;
+                }
 
-            const location = await getCurrentLocation(status);
-            if (requestId !== requestIdRef.current) return;
-            setError(null);
+                const location = await getCurrentLocation(status);
+                if (!isCurrent()) return;
+                setError(null);
+                returnToHome(location, INFO_MESSAGES.CURRENT_LOCATION);
+            }, CURRENT_LOCATION_FAILURE),
+        [run, checkPermission, setPermissionStatus, setError, returnToHome]
+    );
 
-            navigation.popTo('Home', {
-                newLocation: location,
-                newAddress: INFO_MESSAGES.CURRENT_LOCATION,
-            });
-
-        } catch (err) {
-            if (requestId !== requestIdRef.current) return;
-            logger.error('Failed to get user location:', err);
-            setError(toUserMessage(err, ERROR_MESSAGES.USER_LOCATION_UNAVAILABLE));
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleUserAddressSubmit = async () => {
-        if (!userAddress.trim()) {
-            setError(ERROR_MESSAGES.ENTER_YOUR_LOCATION);
-            return;
-        }
-
-        requestIdRef.current += 1;
-        const requestId = requestIdRef.current;
-        setLoading(true);
-        setError(null);
-
-        try {
-            const geocodedLocation = await resolveLocation(userAddress, userPlaceId, userSessionToken);
-            setUserSessionToken(null); // the lookup ended this autocomplete session
-            if (requestId !== requestIdRef.current) return;
-
-            navigation.popTo('Home', {
-                newLocation: geocodedLocation,
-                newAddress: userAddress
-            });
-
-        } catch (err) {
-            if (requestId !== requestIdRef.current) return;
-            logger.error('Failed to geocode user address:', err);
-            setError(toUserMessage(err, ERROR_MESSAGES.GEOCODING_FAILED));
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handlePreciseLocationPrompt = () => {
+    const handlePreciseLocationPrompt = useCallback(() => {
         promptForPreciseLocation((location) => {
             if (!navigation.isFocused()) return;
-            navigation.popTo('Home', {
-                newLocation: location,
-                newAddress: INFO_MESSAGES.CURRENT_LOCATION,
-            });
+            returnToHome(location, INFO_MESSAGES.CURRENT_LOCATION);
         });
-    };
+    }, [promptForPreciseLocation, navigation, returnToHome]);
+
+    const isDenied = permissionStatus === 'denied';
+
+    const deniedNotice = isDenied ? (
+        <View style={styles.deniedNotice}>
+            <Text style={styles.deniedTitle} accessibilityRole="header">
+                {LOCATION_COPY.ACCESS_REQUIRED_TITLE}
+            </Text>
+            <Text style={styles.deniedText}>{LOCATION_COPY.ACCESS_REQUIRED_BODY}</Text>
+            <TouchableOpacity
+                style={styles.settingsButton}
+                onPress={openSettings}
+                accessibilityRole="button"
+                accessibilityLabel={LOCATION_COPY.OPEN_LOCATION_SETTINGS}
+                accessibilityHint={LOCATION_COPY.OPEN_SETTINGS_HINT}
+            >
+                <Text style={styles.settingsButtonText}>{LOCATION_COPY.OPEN_LOCATION_SETTINGS}</Text>
+            </TouchableOpacity>
+            <Text style={styles.deniedText}>{LOCATION_COPY.MANUAL_ALTERNATIVE}</Text>
+        </View>
+    ) : null;
 
     return (
         <ErrorBoundary>
             <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
-                <LoadingOverlay visible={loading} />
+                <LoadingOverlay visible={request.isLoading} />
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                    style={styles.keyboardAvoidingContainer}
+                    style={styles.flex}
                     keyboardVerticalOffset={keyboardVerticalOffset}
                 >
                     <ScrollView
                         ref={scrollViewRef}
-                        style={styles.scrollView}
+                        style={styles.flex}
                         keyboardShouldPersistTaps="handled"
-                        contentContainerStyle={styles.scrollViewContent}
+                        contentContainerStyle={styles.scrollContent}
                     >
                         <View style={styles.content}>
                             {permissionStatus === 'limited' && Platform.OS === 'android' && (
                                 <TouchableOpacity
-                                    style={styles.warningBanner}
+                                    style={styles.preciseLocationBanner}
                                     onPress={handlePreciseLocationPrompt}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={ERROR_MESSAGES.LOCATION_PRECISION_LIMITED}
+                                    accessibilityHint={LOCATION_COPY.PRECISE_LOCATION_HINT}
                                 >
-                                    <Ionicons name="warning-outline" size={18} color={COLORS.PRIMARY} />
-                                    <Text style={styles.warningText}>
+                                    <Ionicons name="warning-outline" size={LOCATION_ICON_SIZE} color={COLORS.PRIMARY} />
+                                    <Text style={styles.preciseLocationText}>
                                         {ERROR_MESSAGES.LOCATION_PRECISION_LIMITED}
                                     </Text>
-                                    <Ionicons name="chevron-forward" size={16} color={COLORS.PRIMARY} />
+                                    <Ionicons name="chevron-forward" size={LOCATION_ICON_SIZE} color={COLORS.PRIMARY} />
                                 </TouchableOpacity>
                             )}
 
-                            <View style={styles.inputContainer}>
-                                {permissionStatus === 'denied' && (
-                                    <View style={styles.permissionMessageContainer}>
-                                        <Text style={styles.permissionTitle}>Location Access Required</Text>
-                                        <Text style={styles.permissionText}>
-                                            To use your current location, please enable location permissions for this app.
-                                        </Text>
-                                        <TouchableOpacity
-                                            style={[styles.button, styles.warningButton]}
-                                            onPress={openSettings}
-                                        >
-                                            <Text style={styles.buttonText}>
-                                                Open Location Settings
-                                            </Text>
-                                        </TouchableOpacity>
-                                        <Text style={styles.permissionText}>
-                                            Alternatively, you can manually enter your location below.
-                                        </Text>
-                                    </View>
-                                )}
-
-                                <Text style={styles.label}>Your Location:</Text>
-                                <View ref={locationInputRef}>
-                                    <LocationInput
-                                        value={userAddress}
-                                        onChangeText={(text) => {
-                                            setUserAddress(text);
-                                            setUserPlaceId(null);
-                                        }}
-                                        onPlaceSelected={(placeId, description, sessionToken) => {
-                                            setUserPlaceId(placeId);
-                                            setUserSessionToken(sessionToken);
-                                            setUserAddress(description);
-                                        }}
-                                        placeholder="Enter your location..."
-                                        onInputFocus={handleLocationFocus}
-                                    />
-                                </View>
-                                <TouchableOpacity
-                                    style={[
-                                        styles.button,
-                                        (!userAddress || loading) && styles.buttonDisabled
-                                    ]}
-                                    onPress={handleUserAddressSubmit}
-                                    disabled={loading || !userAddress}
-                                >
-                                    <Text style={styles.buttonText}>
-                                        Set My Location
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {permissionStatus !== 'denied' && (
+                            <ManualLocationForm
+                                request={request}
+                                initialAddress={route.params?.previousAddress ?? ''}
+                                onResolved={returnToHome}
+                                title={LOCATION_COPY.YOUR_LOCATION_LABEL}
+                                submitLabel={LOCATION_COPY.SET_MY_LOCATION}
+                                fieldRef={fieldRef}
+                                onInputFocus={scrollFieldIntoView}
+                                header={deniedNotice}
+                            >
+                                {!isDenied && (
                                     <TouchableOpacity
-                                        style={[styles.button, styles.secondaryButton]}
-                                        onPress={getUserLocation}
+                                        style={styles.secondaryButton}
+                                        onPress={handleUseCurrentLocation}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={LOCATION_COPY.USE_CURRENT_LOCATION}
+                                        accessibilityHint={LOCATION_COPY.USE_CURRENT_LOCATION_HINT}
                                     >
-                                        <Text style={styles.secondaryButtonText}>
-                                            Use My Current Location
-                                        </Text>
+                                        <Text style={styles.secondaryButtonText}>{LOCATION_COPY.USE_CURRENT_LOCATION}</Text>
                                     </TouchableOpacity>
                                 )}
-                            </View>
+                            </ManualLocationForm>
 
-                            {error && (
-                                <Text style={styles.error}>
-                                    {error}
-                                </Text>
-                            )}
+                            <LocationErrorText message={request.error} />
                         </View>
                     </ScrollView>
                 </KeyboardAvoidingView>
@@ -257,4 +168,3 @@ export const ChangeLocationScreen: React.FC<ChangeLocationScreenProps> = ({ navi
         </ErrorBoundary>
     );
 };
-

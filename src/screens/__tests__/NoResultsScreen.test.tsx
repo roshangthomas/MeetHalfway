@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { AccessibilityInfo, Pressable, Text } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NoResultsScreen } from '../NoResultsScreen';
-import { ERROR_MESSAGES } from '../../constants';
+import { ERROR_MESSAGES, MIN_TOUCH_TARGET, NO_RESULTS_COPY } from '../../constants';
 import type { RootStackParamList } from '../../types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const announce = jest.mocked(AccessibilityInfo.announceForAccessibilityWithOptions);
+
+beforeEach(() => {
+    announce.mockClear();
+});
 
 /** Stands in for Home's inputs: a value the user typed that must survive the round trip. */
 const HomeStub = () => {
@@ -60,6 +65,29 @@ describe('NoResultsScreen', () => {
 
         expect(await screen.findByText('Typed: 1 Main St')).toBeOnTheScreen();
         expect(navigationRef.getRootState()?.routes.map((route) => route.name)).toEqual(['Home']);
+    });
+
+    it('should read out the title and message when the screen opens', async () => {
+        await showNoResults(createNavigationContainerRef<RootStackParamList>(), ERROR_MESSAGES.NETWORK_ERROR);
+
+        expect(announce).toHaveBeenCalledWith(
+            NO_RESULTS_COPY.announcement(NO_RESULTS_COPY.ERROR_TITLE, ERROR_MESSAGES.NETWORK_ERROR),
+            { queue: true }
+        );
+    });
+
+    it('should read each tip without the bullet character', async () => {
+        await showNoResults(createNavigationContainerRef<RootStackParamList>(), ERROR_MESSAGES.NO_PLACES_FOUND);
+
+        for (const tip of NO_RESULTS_COPY.TIPS) {
+            expect(screen.getByLabelText(tip)).toBeOnTheScreen();
+        }
+    });
+
+    it('should give the action button at least a 44pt touch target', async () => {
+        await showNoResults(createNavigationContainerRef<RootStackParamList>(), ERROR_MESSAGES.NO_PLACES_FOUND);
+
+        expect(screen.getByRole('button', { name: 'Return to Search' })).toHaveStyle({ minHeight: MIN_TOUCH_TARGET });
     });
 
     it('should never display a message that is not one of the app messages', async () => {
