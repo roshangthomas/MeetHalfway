@@ -23,6 +23,8 @@ export const ERROR_MESSAGES = {
     ENTER_YOUR_LOCATION: 'Please enter your location.',
     OFFLINE_TITLE: 'No Internet Connection',
     OFFLINE_BODY: 'Please check your WiFi or cellular connection',
+    UNEXPECTED_ERROR_TITLE: 'Something went wrong',
+    UNEXPECTED_ERROR_BODY: 'The app hit an unexpected problem. Try again, or go back to Home.',
 } as const;
 
 export const INFO_MESSAGES = {
@@ -51,6 +53,7 @@ export const ACTION_LABELS = {
     OPEN_SETTINGS: 'Open Settings',
     TRY_AGAIN: 'Try Again',
     ENTER_LOCATION_MANUALLY: 'Enter Location Manually',
+    GO_HOME: 'Go to Home',
 } as const;
 
 /** Screen-reader labels for controls that have no visible text of their own. */

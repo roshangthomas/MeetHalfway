@@ -17,6 +17,7 @@ import { AnimatedSplash } from './src/components/AnimatedSplash';
 import { QueryProvider } from './src/providers/QueryProvider';
 import { SavedPlacesProvider } from './src/providers/SavedPlacesProvider';
 import { logger } from './src/utils/logger';
+import { navigationRef } from './src/navigation/navigationRef';
 
 // Keep the native splash screen up until the navigator has rendered. This must
 // run at module scope, before the first render, or the splash can hide early.
@@ -48,7 +49,7 @@ export default function App() {
       <StatusBar style="dark" />
       <QueryProvider>
         <SavedPlacesProvider>
-          <NavigationContainer onReady={handleNavigationReady}>
+          <NavigationContainer ref={navigationRef} onReady={handleNavigationReady}>
             <ErrorBoundary>
               <OfflineNotice />
               <Stack.Navigator>
