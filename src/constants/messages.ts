@@ -15,7 +15,7 @@ export const ERROR_MESSAGES = {
     SERVER_ERROR: 'The server encountered an error. Please try again later.',
     DIRECTIONS_FAILED: 'Failed to calculate directions. Please try a different location or travel mode.',
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
-    LOCATION_TIMEOUT: 'Location request timed out. Using last known location.',
+    LOCATION_TIMEOUT: 'Finding your location took too long. Try again or enter your location manually.',
 } as const;
 
 export const INFO_MESSAGES = {
