@@ -1,8 +1,9 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { BackHandler, StyleSheet, Text } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { HomeScreen } from '../HomeScreen';
 import { searchMeetingPlaces, type MeetingSearchResult, type SearchProgress } from '../../services/meetingSearch';
 import type { RootStackParamList } from '../../types';
@@ -201,5 +202,43 @@ describe('HomeScreen search progress', () => {
 
         await waitFor(() => expect(navigationRef.getCurrentRoute()?.name).toBe('Home'));
         expect(screen.queryByText('No results: Too late')).toBeNull();
+    });
+});
+
+describe('HomeScreen layout and pickers', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('should lay the sheet out at the bottom of the keyboard-avoiding view, not absolutely', async () => {
+        // An absolutely positioned child is placed against its parent's edges, so the
+        // padding iOS adds for the keyboard would not move it; in normal flow it does.
+        await renderHome();
+
+        const container = screen.getByTestId('home-sheet-container');
+        const sheet = within(container).getByTestId('home-sheet');
+
+        expect(StyleSheet.flatten(container.props.style)).toEqual(
+            expect.objectContaining({ flex: 1, justifyContent: 'flex-end' }),
+        );
+        expect(StyleSheet.flatten(sheet.props.style).position).not.toBe('absolute');
+    });
+
+    it('should close an open picker with the Android back button instead of leaving the app', async () => {
+        const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+        jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+            handlers.push(handler);
+            return { remove: jest.fn() };
+        });
+        const dismiss = jest.spyOn(BottomSheetModal.prototype, 'dismiss');
+        await renderHome();
+        // The navigation container listens too; only count what opening the picker adds.
+        const listenersBefore = handlers.length;
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Travel mode, Drive' }));
+
+        expect(handlers).toHaveLength(listenersBefore + 1);
+        expect(handlers[handlers.length - 1]({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
+        expect(dismiss).toHaveBeenCalledTimes(1);
     });
 });

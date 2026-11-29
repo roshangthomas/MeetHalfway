@@ -8,13 +8,19 @@ import { PickerOption, PickerSheet } from './PickerSheet';
 interface TravelModeSheetProps {
     selectedMode: TravelMode;
     onSelect: (mode: TravelMode) => void;
+    onDismiss?: () => void;
     ref?: Ref<BottomSheetModal>;
 }
 
 /** Single-choice picker for Drive / Walk / Bike / Transit. */
-export const TravelModeSheet = React.memo(function TravelModeSheet({ selectedMode, onSelect, ref }: TravelModeSheetProps) {
+export const TravelModeSheet = React.memo(function TravelModeSheet({
+    selectedMode,
+    onSelect,
+    onDismiss,
+    ref,
+}: TravelModeSheetProps) {
     return (
-        <PickerSheet ref={ref} title={HOME_COPY.TRAVEL_MODE_TITLE}>
+        <PickerSheet ref={ref} title={HOME_COPY.TRAVEL_MODE_TITLE} onDismiss={onDismiss}>
             {TRAVEL_MODES.map((mode) => (
                 <PickerOption
                     key={mode}

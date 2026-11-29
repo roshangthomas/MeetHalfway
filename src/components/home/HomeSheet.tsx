@@ -54,7 +54,7 @@ export const HomeSheet = React.memo(function HomeSheet(props: HomeSheetProps) {
     const isReady = userLocation !== null;
 
     return (
-        <View style={styles.sheet} onLayout={props.onLayout}>
+        <View testID="home-sheet" style={styles.sheet} onLayout={props.onLayout}>
             <ScrollView
                 contentContainerStyle={contentStyle}
                 keyboardShouldPersistTaps="handled"
@@ -111,11 +111,11 @@ export const HomeSheet = React.memo(function HomeSheet(props: HomeSheetProps) {
 });
 
 const styles = StyleSheet.create({
+    // In normal flow at the bottom of its (keyboard-avoiding) parent, so the padding iOS
+    // adds for the keyboard lifts it; an absolutely positioned sheet would stay put.
+    // flexShrink lets it give way to the keyboard; its ScrollView then scrolls.
     sheet: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
+        flexShrink: 1,
         maxHeight: MAX_SHEET_HEIGHT,
         backgroundColor: COLORS.SURFACE,
         borderTopLeftRadius: SHEET_RADIUS,

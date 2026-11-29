@@ -13,11 +13,12 @@ const CATEGORY_ORDER = Object.keys(PLACE_CATEGORY_LABELS).filter(
 interface CategorySheetProps {
     selected: readonly PlaceCategory[];
     onChange: (categories: PlaceCategory[]) => void;
+    onDismiss?: () => void;
     ref?: Ref<BottomSheetModal>;
 }
 
 /** Multi-choice picker for place types; the last selected type cannot be turned off. */
-export const CategorySheet = React.memo(function CategorySheet({ selected, onChange, ref }: CategorySheetProps) {
+export const CategorySheet = React.memo(function CategorySheet({ selected, onChange, onDismiss, ref }: CategorySheetProps) {
     const isAtMinimum = selected.length <= MIN_CATEGORIES;
 
     const handleToggle = useCallback(
@@ -33,7 +34,7 @@ export const CategorySheet = React.memo(function CategorySheet({ selected, onCha
     );
 
     return (
-        <PickerSheet ref={ref} title={HOME_COPY.CATEGORIES_TITLE}>
+        <PickerSheet ref={ref} title={HOME_COPY.CATEGORIES_TITLE} onDismiss={onDismiss}>
             {CATEGORY_ORDER.map((category) => {
                 const isSelected = selected.includes(category);
                 return (

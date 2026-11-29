@@ -22,6 +22,8 @@ const renderBackdrop = (props: BottomSheetBackdropProps) => (
 interface PickerSheetProps {
     title: string;
     children: React.ReactNode;
+    /** Called once the sheet has closed, however it was closed. */
+    onDismiss?: () => void;
     ref?: Ref<BottomSheetModal>;
 }
 
@@ -29,7 +31,7 @@ interface PickerSheetProps {
  * Bottom-sheet modal for Home's travel-mode and category pickers. It renders in
  * the app's BottomSheetModalProvider portal, so it gets data through props only.
  */
-export function PickerSheet({ title, children, ref }: PickerSheetProps) {
+export function PickerSheet({ title, children, onDismiss, ref }: PickerSheetProps) {
     const insets = useSafeAreaInsets();
     const contentStyle = useMemo(
         () => [styles.content, { paddingBottom: insets.bottom + SPACING.MEDIUM }],
@@ -39,6 +41,7 @@ export function PickerSheet({ title, children, ref }: PickerSheetProps) {
     return (
         <BottomSheetModal
             ref={ref}
+            onDismiss={onDismiss}
             enableDynamicSizing
             backdropComponent={renderBackdrop}
             backgroundStyle={styles.background}

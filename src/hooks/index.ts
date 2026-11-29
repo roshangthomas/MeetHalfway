@@ -5,4 +5,5 @@ export { useUserLocation, type UserLocationStatus, type UseUserLocationResult } 
 export { useSavedPlaces } from './useSavedPlaces';
 export { useMeetingSearch } from './useMeetingSearch';
 export { useReduceMotion } from './useReduceMotion';
+export { useDismissOnBack } from './useDismissOnBack';
 export { useSearchPreferences, SEARCH_PREFERENCE_KEYS, type SearchPreferences } from './useSearchPreferences';

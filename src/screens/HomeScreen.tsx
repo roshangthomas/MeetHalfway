@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     Keyboard,
     KeyboardAvoidingView,
@@ -9,13 +9,13 @@ import {
     View,
     type LayoutChangeEvent,
 } from 'react-native';
-import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { CategorySheet } from '../components/home/CategorySheet';
 import { HomeMap } from '../components/home/HomeMap';
 import { HomeSheet } from '../components/home/HomeSheet';
 import { TravelModeSheet } from '../components/home/TravelModeSheet';
+import { useHomePickers } from '../components/home/useHomePickers';
 import { SearchProgressOverlay } from '../components/search/SearchProgressOverlay';
 import { COLORS, INFO_MESSAGES } from '../constants';
 import { useMeetingSearch, useParticipants, useReduceMotion, useSearchPreferences, useUserLocation } from '../hooks';
@@ -48,8 +48,8 @@ export const HomeScreen = ({ navigation, route }: HomeScreenProps) => {
     const { height: windowHeight } = useWindowDimensions();
     const [progress, setProgress] = useState(INITIAL_SEARCH_PROGRESS);
     const [bottomInset, setBottomInset] = useState(0);
-    const travelSheetRef = useRef<BottomSheetModal>(null);
-    const categorySheetRef = useRef<BottomSheetModal>(null);
+    const { travelSheetRef, categorySheetRef, openTravelMode, openCategories, dismissTravelMode, handlePickerDismiss } =
+        useHomePickers();
 
     // A location chosen on ChangeLocation / LocationPermission wins over any later device fix.
     useEffect(() => {
@@ -102,21 +102,13 @@ export const HomeScreen = ({ navigation, route }: HomeScreenProps) => {
         [navigation],
     );
 
-    const openSheet = useCallback((sheet: React.RefObject<BottomSheetModal | null>) => {
-        Keyboard.dismiss();
-        hapticSelection();
-        sheet.current?.present();
-    }, []);
-    const handleOpenTravelMode = useCallback(() => openSheet(travelSheetRef), [openSheet]);
-    const handleOpenCategories = useCallback(() => openSheet(categorySheetRef), [openSheet]);
-
     const handleSelectTravelMode = useCallback(
         (mode: TravelMode) => {
             hapticSelection();
             setTravelMode(mode);
-            travelSheetRef.current?.dismiss();
+            dismissTravelMode();
         },
-        [setTravelMode],
+        [setTravelMode, dismissTravelMode],
     );
 
     const handleProgress = useCallback((event: SearchProgress) => {
@@ -190,7 +182,8 @@ export const HomeScreen = ({ navigation, route }: HomeScreenProps) => {
                     />
                 ) : (
                     <KeyboardAvoidingView
-                        style={StyleSheet.absoluteFill}
+                        testID="home-sheet-container"
+                        style={styles.sheetContainer}
                         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                         pointerEvents="box-none"
                     >
@@ -209,15 +202,25 @@ export const HomeScreen = ({ navigation, route }: HomeScreenProps) => {
                             onRemoveParticipant={handleRemoveParticipant}
                             travelMode={travelMode}
                             categories={categories}
-                            onOpenTravelMode={handleOpenTravelMode}
-                            onOpenCategories={handleOpenCategories}
+                            onOpenTravelMode={openTravelMode}
+                            onOpenCategories={openCategories}
                             onFind={handleFind}
                             onLayout={handleChromeLayout}
                         />
                     </KeyboardAvoidingView>
                 )}
-                <TravelModeSheet ref={travelSheetRef} selectedMode={travelMode} onSelect={handleSelectTravelMode} />
-                <CategorySheet ref={categorySheetRef} selected={categories} onChange={setCategories} />
+                <TravelModeSheet
+                    ref={travelSheetRef}
+                    selectedMode={travelMode}
+                    onSelect={handleSelectTravelMode}
+                    onDismiss={handlePickerDismiss}
+                />
+                <CategorySheet
+                    ref={categorySheetRef}
+                    selected={categories}
+                    onChange={setCategories}
+                    onDismiss={handlePickerDismiss}
+                />
             </View>
         </ErrorBoundary>
     );
@@ -227,5 +230,10 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.BACKGROUND,
+    },
+    // The sheet sits in normal flow at the bottom, so the keyboard padding lifts it.
+    sheetContainer: {
+        flex: 1,
+        justifyContent: 'flex-end',
     },
 });
