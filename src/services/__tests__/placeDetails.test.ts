@@ -1,4 +1,4 @@
-import { placesClient } from '../../api/client';
+import { CACHE_TTL, placesClient } from '../../api/client';
 import { validated } from '../__testUtils__/googleClientMock';
 import { getPlaceDetails } from '../placeDetails';
 
@@ -43,6 +43,12 @@ describe('getPlaceDetails', () => {
                 'editorialSummary',
             ].sort()
         );
+    });
+
+    it("should not cache the live open state longer than search results are cached", async () => {
+        respond({ id: 'p1' });
+        await getPlaceDetails('p1');
+        expect(mockGet.mock.calls[0][3].cacheTTL).toBeLessThanOrEqual(CACHE_TTL.PLACES_NEARBY);
     });
 
     it('should map the detail fields', async () => {

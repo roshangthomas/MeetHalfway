@@ -67,7 +67,8 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                     openingHours: details.openingHours,
                     utcOffsetMinutes: details.utcOffsetMinutes,
                     editorialSummary: details.editorialSummary ?? restaurant.editorialSummary ?? null,
-                    // Fresher than the search result's open state.
+                    // Fetched after the search and cached no longer than search results, so prefer it;
+                    // keep the search's value when the details omit it.
                     isOpenNow: details.isOpenNow ?? restaurant.isOpenNow,
                 });
             } catch (error) {

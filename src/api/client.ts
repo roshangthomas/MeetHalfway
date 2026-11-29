@@ -187,5 +187,6 @@ export const CACHE_TTL = {
     DISTANCE_MATRIX: 5 * 60 * 1000,
     PLACES_NEARBY: 10 * 60 * 1000,
     PLACES_AUTOCOMPLETE: 60 * 1000,
-    PLACE_DETAILS: 30 * 60 * 1000,
+    /** Same as Nearby Search: details carry the live open state, which must not outlive search results. */
+    PLACE_DETAILS: 10 * 60 * 1000,
 } as const;
