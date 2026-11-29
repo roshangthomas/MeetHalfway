@@ -25,6 +25,11 @@ export const COLORS = {
     BORDER_LIGHT: 'rgba(0, 0, 0, 0.05)',
     OFFLINE_BG: '#b52424',
     HEART: '#FF385C',
+    // Overlays on photos (ImageCarousel).
+    /** Page dots for the photos not shown. */
+    PHOTO_DOT_INACTIVE: 'rgba(255, 255, 255, 0.5)',
+    /** Circle behind the save (heart) icon. */
+    PHOTO_SCRIM: 'rgba(0, 0, 0, 0.3)',
     // Redesign (map-first Home/Loading/Results).
     /** Pulse ring around the user and midpoint markers. */
     PULSE_RING: 'rgba(74, 128, 240, 0.35)',

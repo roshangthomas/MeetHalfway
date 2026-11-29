@@ -101,6 +101,8 @@ export const ACCESSIBILITY_LABELS = {
     MAX_PRICE_SLIDER: 'Maximum price level',
     MIN_REVIEWS_INPUT: 'Minimum number of reviews',
     CLOSE_FILTERS: 'Close filters',
+    SAVE_PLACE: 'Save place',
+    photoPosition: (position: number, count: number) => `Photo ${position} of ${count}`,
     CANCEL_SEARCH: 'Cancel search',
 } as const;
 
