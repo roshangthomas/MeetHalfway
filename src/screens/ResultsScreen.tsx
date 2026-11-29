@@ -1,216 +1,260 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { RestaurantList } from '../components/RestaurantList';
-import { SortOption, RootStackParamList } from '../types';
-import { styles } from '../styles/Results.styles';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View, type ListRenderItem } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import BottomSheet, { BottomSheetFlatList, type BottomSheetFlatListMethods } from '@gorhom/bottom-sheet';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { COLORS, SCREEN_SAFE_AREA_EDGES } from '../constants';
-import { Ionicons, FontAwesome, AntDesign } from '@expo/vector-icons';
-import { hapticSelection, logger, sortRestaurants, filterRestaurants } from '../utils';
-import { FilterModal, FilterOptions } from '../components/FilterModal';
-import { SortModal } from '../components/SortModal';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import * as Font from 'expo-font';
+import { FilterModal } from '../components/FilterModal';
+import { ResultRow } from '../components/results/ResultRow';
+import { ResultsMap } from '../components/results/ResultsMap';
+import { ResultsSheetHandle } from '../components/results/ResultsSheetHandle';
+import { ResultsSummaryBar } from '../components/results/ResultsSummaryBar';
+import { SortChips } from '../components/results/SortChips';
+import { useResultSelection } from '../components/results/useResultSelection';
+import {
+    RESULTS_DEFAULT_SHEET_FRACTION,
+    RESULTS_DEFAULT_SNAP_INDEX,
+    RESULTS_SNAP_POINTS,
+} from '../components/results/resultsSheet';
+import { COLORS, RESULTS_COPY, SHADOWS, SHEET_RADIUS, SPACING, TYPE_SCALE } from '../constants';
+import { useSavedPlaces } from '../hooks/useSavedPlaces';
+import type { Restaurant, RootStackParamList, SortOption } from '../types';
+import { hapticLight, hapticSelection } from '../utils/haptics';
+import { countActiveFilters, DEFAULT_RESULT_FILTERS, placesCountTitle } from '../utils/resultsView';
+import { filterRestaurants, sortRestaurants, type RestaurantFilters } from '../utils/sortRestaurants';
 
 type ResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'Results'>;
 
-const DEFAULT_SORT: SortOption = 'recommended';
+/** Gap between the safe-area top and the floating summary bar. */
+const SUMMARY_BAR_TOP_GAP = SPACING.XS;
+/** Approximate summary bar height, kept clear when framing the map. */
+const SUMMARY_BAR_HEIGHT = 52;
+const SUMMARY_BAR_SIDE = 12;
+const LIST_WINDOW_SIZE = 10;
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
+const NO_CATEGORIES: never[] = [];
 
-const SORT_OPTION_NAMES: Record<SortOption, string> = {
-    recommended: 'Recommended',
-    distance: 'Distance',
-    rating: 'Rating',
-    price: 'Price',
-    travelTimeDiff: 'Travel Time',
-};
+const keyExtractor = (restaurant: Restaurant) => restaurant.id;
 
-export const ResultsScreen: React.FC<ResultsScreenProps> = ({ route, navigation }) => {
-    const { restaurants, participants, travelMode } = route.params;
-    const [sortOption, setSortOption] = useState<SortOption>(DEFAULT_SORT);
+/** Shown in the sheet when the filters exclude every place. */
+const NoFilterMatches = () => <Text style={styles.empty}>{RESULTS_COPY.NO_FILTER_MATCHES}</Text>;
+
+export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
+    const { restaurants, participants, searchCenter, travelMode, categories = NO_CATEGORIES } = route.params;
+    const insets = useSafeAreaInsets();
+    const { height: windowHeight } = useWindowDimensions();
+    const listRef = useRef<BottomSheetFlatListMethods>(null);
+    const [sortOption, setSortOption] = useState<SortOption>('recommended');
+    const [filters, setFilters] = useState<RestaurantFilters>(DEFAULT_RESULT_FILTERS);
     const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
-    const [isSortModalVisible, setIsSortModalVisible] = useState(false);
-    const [filters, setFilters] = useState<FilterOptions>({
-        minRating: 0,
-        minReviews: 0,
-        maxPrice: 4,
-    });
+    const { savedIds, toggleSaved } = useSavedPlaces();
 
-    useEffect(() => {
-        async function loadFonts() {
-            await Font.loadAsync({
-                ...FontAwesome.font,
-                ...Ionicons.font,
-                ...AntDesign.font
-            });
-        }
-        loadFonts().catch(err => logger.warn('Font loading failed:', err));
-    }, []);
+    // The map runs edge to edge under the floating summary bar instead of a stack header.
+    useLayoutEffect(() => {
+        navigation.setOptions({ headerShown: false });
+    }, [navigation]);
 
-    const sortedAndFilteredRestaurants = useMemo(
+    const visibleRestaurants = useMemo(
         () => sortRestaurants(filterRestaurants(restaurants, filters), sortOption),
-        [restaurants, sortOption, filters]
+        [restaurants, filters, sortOption],
+    );
+    const visibleIds = useMemo(() => visibleRestaurants.map(keyExtractor), [visibleRestaurants]);
+    const { selectedId, selectFromPin, onListDragStart, onViewableItemsChanged, resetSelection } =
+        useResultSelection(visibleIds);
+    const activeFilterCount = countActiveFilters(filters);
+
+    const summaryBarPosition = useMemo(() => ({ top: insets.top + SUMMARY_BAR_TOP_GAP }), [insets.top]);
+    const mapInsets = useMemo(
+        () => ({
+            top: insets.top + SUMMARY_BAR_TOP_GAP + SUMMARY_BAR_HEIGHT,
+            bottom: windowHeight * RESULTS_DEFAULT_SHEET_FRACTION,
+        }),
+        [insets.top, windowHeight],
+    );
+    const listContentStyle = useMemo(() => ({ paddingBottom: insets.bottom }), [insets.bottom]);
+    const listExtraData = useMemo(() => ({ selectedId, savedIds }), [selectedId, savedIds]);
+
+    const showTopOfList = useCallback(() => {
+        resetSelection();
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }, [resetSelection]);
+
+    const handleSortChange = useCallback(
+        (option: SortOption) => {
+            hapticSelection();
+            setSortOption(option);
+            showTopOfList();
+        },
+        [showTopOfList],
     );
 
-    const handleApplyFilters = (newFilters: FilterOptions) => {
-        setFilters(newFilters);
-        setIsFilterModalVisible(false);
-    };
+    const handleOpenFilters = useCallback(() => {
+        hapticSelection();
+        setIsFilterModalVisible(true);
+    }, []);
 
-    const handleApplySort = (newSortOption: SortOption) => {
-        setSortOption(newSortOption);
-        setIsSortModalVisible(false);
-    };
+    const handleCloseFilters = useCallback(() => setIsFilterModalVisible(false), []);
 
-    const getActiveFilterCount = (): number => {
-        let count = 0;
-        if (filters.minRating > 0) count++;
-        if (filters.minReviews > 0) count++;
-        if (filters.maxPrice < 4) count++;
-        return count;
-    };
+    const handleApplyFilters = useCallback(
+        (nextFilters: RestaurantFilters) => {
+            setFilters(nextFilters);
+            setIsFilterModalVisible(false);
+            showTopOfList();
+        },
+        [showTopOfList],
+    );
 
-    const getSortOptionDisplayName = (): string => SORT_OPTION_NAMES[sortOption];
-    const isCustomSort = sortOption !== DEFAULT_SORT;
+    const handlePinPress = useCallback(
+        (id: string) => {
+            hapticSelection();
+            selectFromPin(id);
+            const index = visibleIds.indexOf(id);
+            if (index >= 0) {
+                listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
+            }
+        },
+        [selectFromPin, visibleIds],
+    );
 
-    const activeFilterCount = getActiveFilterCount();
-    const hasActiveFilters = activeFilterCount > 0;
+    // Rows have no fixed height (text scales), so far rows may not be measured yet.
+    const handleScrollToIndexFailed = useCallback(
+        ({ index, averageItemLength }: { index: number; averageItemLength: number }) => {
+            listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: true });
+        },
+        [],
+    );
+
+    const handleRowPress = useCallback(
+        (restaurant: Restaurant) => navigation.navigate('RestaurantDetail', { restaurant, participants, travelMode }),
+        [navigation, participants, travelMode],
+    );
+
+    const handleToggleSaved = useCallback(
+        (id: string) => {
+            hapticLight();
+            toggleSaved(id);
+        },
+        [toggleSaved],
+    );
+
+    const handleBack = useCallback(() => navigation.goBack(), [navigation]);
+
+    const renderItem = useCallback<ListRenderItem<Restaurant>>(
+        ({ item, index }) => (
+            <ResultRow
+                restaurant={item}
+                rank={index + 1}
+                isSelected={item.id === selectedId}
+                isSaved={savedIds.has(item.id)}
+                onPress={handleRowPress}
+                onToggleSaved={handleToggleSaved}
+            />
+        ),
+        [selectedId, savedIds, handleRowPress, handleToggleSaved],
+    );
 
     return (
         <ErrorBoundary>
-        <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
-            <View style={styles.content}>
-                <View style={styles.filterSortBar}>
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.pillScrollContent}
-                    >
-                        <TouchableOpacity
-                            style={[
-                                styles.pillChip,
-                                hasActiveFilters && styles.pillChipActive,
-                            ]}
-                            onPress={() => setIsFilterModalVisible(true)}
-                        >
-                            <Ionicons
-                                name="options-outline"
-                                size={16}
-                                color={hasActiveFilters ? COLORS.SURFACE : COLORS.TEXT}
-                            />
-                            <Text style={[
-                                styles.pillChipText,
-                                hasActiveFilters && styles.pillChipTextActive,
-                            ]}>
-                                Filters{hasActiveFilters ? ` (${activeFilterCount})` : ''}
-                            </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[
-                                styles.pillChip,
-                                isCustomSort && styles.pillChipActive,
-                            ]}
-                            onPress={() => setIsSortModalVisible(true)}
-                        >
-                            <FontAwesome
-                                name="sort-amount-asc"
-                                size={14}
-                                color={isCustomSort ? COLORS.SURFACE : COLORS.TEXT}
-                            />
-                            <Text style={[
-                                styles.pillChipText,
-                                isCustomSort && styles.pillChipTextActive,
-                            ]}>
-                                {getSortOptionDisplayName()}
-                            </Text>
-                            <FontAwesome
-                                name="chevron-down"
-                                size={10}
-                                color={isCustomSort ? COLORS.SURFACE : COLORS.TEXT_SECONDARY}
-                            />
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[
-                                styles.pillChip,
-                                filters.minRating >= 4 && styles.pillChipActive,
-                            ]}
-                            onPress={() => {
-                                hapticSelection();
-                                setFilters(prev => ({
-                                    ...prev,
-                                    minRating: prev.minRating >= 4 ? 0 : 4,
-                                }));
-                            }}
-                        >
-                            <FontAwesome
-                                name="star"
-                                size={12}
-                                color={filters.minRating >= 4 ? COLORS.SURFACE : COLORS.TEXT}
-                            />
-                            <Text style={[
-                                styles.pillChipText,
-                                filters.minRating >= 4 && styles.pillChipTextActive,
-                            ]}>
-                                4+
-                            </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[
-                                styles.pillChip,
-                                filters.maxPrice <= 2 && styles.pillChipActive,
-                            ]}
-                            onPress={() => {
-                                hapticSelection();
-                                setFilters(prev => ({
-                                    ...prev,
-                                    maxPrice: prev.maxPrice <= 2 ? 4 : 2,
-                                }));
-                            }}
-                        >
-                            <Text style={[
-                                styles.pillChipText,
-                                filters.maxPrice <= 2 && styles.pillChipTextActive,
-                            ]}>
-                                $$
-                            </Text>
-                        </TouchableOpacity>
-                    </ScrollView>
+            <View style={styles.container}>
+                <ResultsMap
+                    participants={participants}
+                    restaurants={visibleRestaurants}
+                    selectedId={selectedId}
+                    onPinPress={handlePinPress}
+                    searchCenter={searchCenter}
+                    overlayInsets={mapInsets}
+                />
+                <View style={[styles.summaryBar, summaryBarPosition]}>
+                    <ResultsSummaryBar
+                        participantCount={participants.length}
+                        travelMode={travelMode}
+                        categories={categories}
+                        onBack={handleBack}
+                        onEdit={handleBack}
+                    />
                 </View>
-
-                <View style={styles.listContainer}>
-                    {sortedAndFilteredRestaurants.length > 0 ? (
-                        <RestaurantList
-                            restaurants={sortedAndFilteredRestaurants}
-                            participants={participants}
-                            travelMode={travelMode}
-                        />
-                    ) : (
-                        <View style={styles.noResultsContainer}>
-                            <Text style={styles.noResultsText}>
-                                No restaurants match your current filters. Try adjusting your filters to see more results.
-                            </Text>
-                        </View>
-                    )}
-                </View>
+                <BottomSheet
+                    index={RESULTS_DEFAULT_SNAP_INDEX}
+                    snapPoints={RESULTS_SNAP_POINTS}
+                    enableDynamicSizing={false}
+                    handleComponent={ResultsSheetHandle}
+                    backgroundStyle={styles.sheetBackground}
+                    style={styles.sheet}
+                    // The default makes the whole sheet one accessibility element, hiding the rows.
+                    accessible={false}
+                >
+                    <Text style={styles.title} accessibilityRole="header">
+                        {placesCountTitle(visibleRestaurants.length)}
+                    </Text>
+                    <SortChips
+                        sortOption={sortOption}
+                        onSortChange={handleSortChange}
+                        activeFilterCount={activeFilterCount}
+                        onOpenFilters={handleOpenFilters}
+                    />
+                    <View style={styles.divider} />
+                    <BottomSheetFlatList
+                        ref={listRef}
+                        data={visibleRestaurants}
+                        keyExtractor={keyExtractor}
+                        renderItem={renderItem}
+                        extraData={listExtraData}
+                        onViewableItemsChanged={onViewableItemsChanged}
+                        viewabilityConfig={VIEWABILITY_CONFIG}
+                        onScrollBeginDrag={onListDragStart}
+                        onScrollToIndexFailed={handleScrollToIndexFailed}
+                        windowSize={LIST_WINDOW_SIZE}
+                        removeClippedSubviews
+                        contentContainerStyle={listContentStyle}
+                        ListEmptyComponent={NoFilterMatches}
+                    />
+                </BottomSheet>
+                <FilterModal
+                    visible={isFilterModalVisible}
+                    onClose={handleCloseFilters}
+                    onApply={handleApplyFilters}
+                    initialFilters={filters}
+                />
             </View>
-
-            <FilterModal
-                visible={isFilterModalVisible}
-                onClose={() => setIsFilterModalVisible(false)}
-                onApply={handleApplyFilters}
-                initialFilters={filters}
-            />
-
-            <SortModal
-                visible={isSortModalVisible}
-                onClose={() => setIsSortModalVisible(false)}
-                onApply={handleApplySort}
-                currentSortOption={sortOption}
-            />
-        </SafeAreaView>
         </ErrorBoundary>
     );
 };
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: COLORS.BACKGROUND,
+    },
+    summaryBar: {
+        position: 'absolute',
+        left: SUMMARY_BAR_SIDE,
+        right: SUMMARY_BAR_SIDE,
+    },
+    sheet: {
+        ...SHADOWS.SHEET,
+    },
+    sheetBackground: {
+        backgroundColor: COLORS.SURFACE,
+        borderTopLeftRadius: SHEET_RADIUS,
+        borderTopRightRadius: SHEET_RADIUS,
+    },
+    title: {
+        fontSize: TYPE_SCALE.HEADING,
+        fontWeight: '700',
+        color: COLORS.TEXT,
+        paddingTop: SPACING.MEDIUM - SPACING.XS / 2,
+        paddingHorizontal: SPACING.LARGE,
+        paddingBottom: SPACING.LARGE - SPACING.SMALL,
+    },
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: COLORS.SKELETON,
+    },
+    empty: {
+        fontSize: TYPE_SCALE.BODY,
+        color: COLORS.TEXT_SECONDARY,
+        textAlign: 'center',
+        paddingHorizontal: SPACING.XL,
+        paddingVertical: SPACING.XXL,
+    },
+});
