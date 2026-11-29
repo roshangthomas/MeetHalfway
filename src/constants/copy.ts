@@ -52,6 +52,8 @@ export const RESULTS_COPY = {
     filtersWithCount: (count: number) => `Filters (${count})`,
     FILTERS_HINT: 'Opens rating, review and price filters',
     NO_FILTER_MATCHES: 'No restaurants match your current filters. Try adjusting your filters to see more results.',
+    /** Read before the place pinned above the list after its map pin is tapped. */
+    SELECTED_PLACE: 'Selected place',
     BACK: 'Back',
     EDIT: 'Edit',
     EDIT_HINT: 'Goes back to change the search',

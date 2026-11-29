@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { FontAwesome, Ionicons } from '@expo/vector-icons';
-import { BORDER_RADIUS, COLORS, MIN_TOUCH_TARGET, RESULTS_COPY, SPACING, TYPE_SCALE } from '../../constants';
+import { BORDER_RADIUS, COLORS, MIN_TOUCH_TARGET, RESULTS_COPY, SPACING, SPLIT_COPY, TYPE_SCALE } from '../../constants';
 import type { Restaurant } from '../../types';
 import { restaurantMeta, resultRowAccessibilityLabel, saveButtonLabel } from '../../utils/resultsView';
 import { TravelSplitBar } from './TravelSplitBar';
@@ -25,6 +25,9 @@ const HEART_RIGHT = ROW_PADDING_HORIZONTAL - (MIN_TOUCH_TARGET - HEART_ICON_SIZE
 const NAME_PADDING_RIGHT = MIN_TOUCH_TARGET + HEART_RIGHT - ROW_PADDING_HORIZONTAL + SPACING.XS;
 const IMAGE_TRANSITION_MS = 150;
 
+/** Height of a row at the default text size, before it has been measured. */
+export const RESULT_ROW_MIN_HEIGHT = THUMBNAIL_SIZE + 2 * ROW_PADDING_VERTICAL;
+
 export interface ResultRowProps {
     restaurant: Restaurant;
     /** 1-based position in the current list order (matches the map pin). */
@@ -34,6 +37,10 @@ export interface ResultRowProps {
     isSaved: boolean;
     onPress: (restaurant: Restaurant) => void;
     onToggleSaved: (id: string) => void;
+    /** Read before the row's own label, e.g. "Selected place". */
+    accessibilityLabelPrefix?: string;
+    /** Called with the row's id whenever its laid-out height changes. */
+    onHeightChange?: (id: string, height: number) => void;
 }
 
 /** One result in the Results sheet: thumbnail + rank, name + heart, meta line, travel split. */
@@ -44,9 +51,14 @@ export const ResultRow = React.memo(function ResultRow({
     isSaved,
     onPress,
     onToggleSaved,
+    accessibilityLabelPrefix,
+    onHeightChange,
 }: ResultRowProps) {
     const meta = useMemo(() => restaurantMeta(restaurant), [restaurant]);
-    const accessibilityLabel = useMemo(() => resultRowAccessibilityLabel(restaurant, rank), [restaurant, rank]);
+    const accessibilityLabel = useMemo(() => {
+        const label = resultRowAccessibilityLabel(restaurant, rank);
+        return accessibilityLabelPrefix ? `${accessibilityLabelPrefix}${SPLIT_COPY.A11Y_SEPARATOR}${label}` : label;
+    }, [restaurant, rank, accessibilityLabelPrefix]);
     const rowState = useMemo(() => ({ selected: isSelected }), [isSelected]);
     const heartState = useMemo(() => ({ checked: isSaved }), [isSaved]);
     const photoSource = useMemo(
@@ -55,9 +67,13 @@ export const ResultRow = React.memo(function ResultRow({
     );
     const handlePress = useCallback(() => onPress(restaurant), [onPress, restaurant]);
     const handleToggleSaved = useCallback(() => onToggleSaved(restaurant.id), [onToggleSaved, restaurant.id]);
+    const handleLayout = useCallback(
+        (event: LayoutChangeEvent) => onHeightChange?.(restaurant.id, event.nativeEvent.layout.height),
+        [onHeightChange, restaurant.id],
+    );
 
     return (
-        <View testID="result-row" style={[styles.row, isSelected && styles.rowSelected]}>
+        <View testID="result-row" style={[styles.row, isSelected && styles.rowSelected]} onLayout={handleLayout}>
             <Pressable
                 style={({ pressed }) => [styles.content, pressed && styles.pressed]}
                 onPress={handlePress}
