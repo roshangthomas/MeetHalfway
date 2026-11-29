@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
         fontSize: FONT_SIZES.LARGE,
     },
     retryButton: {
-        backgroundColor: COLORS.PRIMARY,
+        backgroundColor: COLORS.PRIMARY_STRONG,
         paddingHorizontal: SPACING.XL,
         paddingVertical: SPACING.MEDIUM,
         borderRadius: BORDER_RADIUS.MEDIUM,
@@ -110,12 +110,12 @@ const styles = StyleSheet.create({
         paddingVertical: SPACING.MEDIUM,
         borderRadius: BORDER_RADIUS.MEDIUM,
         borderWidth: 1,
-        borderColor: COLORS.PRIMARY,
+        borderColor: COLORS.PRIMARY_TEXT,
         alignSelf: 'stretch',
         alignItems: 'center',
     },
     homeButtonText: {
-        color: COLORS.PRIMARY,
+        color: COLORS.PRIMARY_TEXT,
         fontSize: FONT_SIZES.LARGE,
         fontWeight: '600',
     },

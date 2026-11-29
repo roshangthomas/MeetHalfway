@@ -39,6 +39,8 @@ export const INFO_MESSAGES = {
     /** Shown in place of a travel time or distance the APIs could not provide. */
     UNKNOWN_VALUE: '—',
     TRAVEL_TIME_UNKNOWN: 'travel time unknown',
+    SEARCH_IN_PROGRESS: 'Sit tight, finding some recs',
+    SEARCH_TAKING_LONGER: 'Taking longer than expected...',
 } as const;
 
 export const FAIRNESS_LABELS = {
@@ -73,6 +75,7 @@ export const NO_RESULTS_COPY = {
 export const ACCESSIBILITY_LABELS = {
     MIN_RATING_SLIDER: 'Minimum rating',
     MAX_PRICE_SLIDER: 'Maximum price level',
+    CANCEL_SEARCH: 'Cancel search',
 } as const;
 
 export const ACCESSIBILITY_HINTS = {
