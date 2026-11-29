@@ -1,440 +1,214 @@
 <p align="center">
-  <img src="assets/icon.png" alt="MeetHalfway Logo" width="120" height="120">
+  <img src="assets/icon.png" alt="MeetHalfway app icon" width="120" height="120">
 </p>
 
 <h1 align="center">MeetHalfway</h1>
 
 <p align="center">
-  <strong>Find the perfect meeting spot between two locations</strong>
+  <strong>Find a fair place to meet: equal travel time for up to four people.</strong>
 </p>
 
-<p align="center">
-  <a href="#features">Features</a> •
-  <a href="#how-it-works">How It Works</a> •
-  <a href="#installation">Installation</a> •
-  <a href="#configuration">Configuration</a> •
-  <a href="#usage">Usage</a> •
-  <a href="#contributing">Contributing</a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/React_Native-0.76.7-61DAFB?logo=react" alt="React Native">
-  <img src="https://img.shields.io/badge/Expo-52-000020?logo=expo" alt="Expo">
-  <img src="https://img.shields.io/badge/TypeScript-5.3-3178C6?logo=typescript" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Platform-iOS%20%7C%20Android-lightgrey" alt="Platform">
-  <img src="https://img.shields.io/badge/License-MIT-green" alt="License">
-</p>
-
----
-
-## Overview
-
-MeetHalfway is a React Native mobile app that helps two people find convenient meeting places at a fair midpoint between their locations. Whether you're meeting a friend, planning a date, or coordinating a business lunch, MeetHalfway finds venues where both parties travel roughly the same distance.
-
----
+MeetHalfway is a React Native + Expo app for iOS and Android. You add your friends' addresses, and it finds restaurants, cafes, bars and other places where everyone's travel time is about the same. It ships as **Whats Halfway** (bundle ID and package `com.whatshalfway`).
 
 ## Features
 
-- **Smart Midpoint Calculation** — Calculates the midpoint based on actual road distance, not just geographic center
-- **Multi-Category Search** — Find restaurants, cafes, bars, parks, shopping malls, and movie theaters
-- **Travel Mode Options** — Get results optimized for driving, walking, transit, or bicycling
-- **Fairness Scoring** — Ranks venues by how fair the travel time is for both parties
-- **Dual Travel Info** — Shows travel time and distance from both starting points
-- **Interactive Maps** — View all results on an integrated Google Maps interface
-- **Filtering & Sorting** — Filter by rating, reviews, price level; sort by distance, rating, fairness
-- **Place Details** — View business hours, phone numbers, and open/closed status
-- **Share & Navigate** — Share locations and get turn-by-turn directions in your preferred maps app
-- **Offline Detection** — Graceful handling when network connectivity is lost
-- **Smooth Animations** — Polished loading states with Lottie animations
+- **Up to four people.** You, plus up to three others. Addresses autocomplete as you type.
+- **Fair by travel time.** With two people the app finds the point halfway along the route *by travel time* for the chosen mode. With three or four it uses the centroid of everyone's locations.
+- **Driving, walking, cycling or transit.** Travel times come from Google for the mode you pick.
+- **Six place types:** restaurants, coffee shops, bars, parks, shopping and movies. You can pick more than one.
+- **Map-first UI.** Home shows your location on a full-screen map. A progress card follows the search step by step. Results show numbered pins on a map with a bottom sheet of places, and each row has a bar showing how the travel time splits between people.
+- **Ranking and filters.** Sort by best match, fairest or top rated. Filter by minimum rating, minimum review count and maximum price.
+- **Place details:** photos, rating, price, today's hours in the venue's time zone (expandable to the whole week), open or closed now, phone, and each person's travel time and distance.
+- **Actions:** directions in Apple Maps (iOS) or Google Maps (Android), share, call, and save places with the heart.
+- **Built to fail gracefully.** You can retry or type an address when location is denied, see an offline banner, get clear error messages, and cancel a search at any time.
 
----
+## How a search works
 
-## How It Works
+1. Resolve every address to coordinates (Places API (New) for autocomplete picks, Geocoding otherwise).
+2. Find the midpoint: halfway along the route by travel time (Directions API) for two people, the centroid for three or four.
+3. Move the midpoint onto the best-scoring real venue near it.
+4. Search for nearby places of the selected types (Places API (New) Nearby Search).
+5. Get everyone's travel time to every candidate (Distance Matrix API, batched).
+6. Rank by fairness (50%), rating (30%) and average travel time (20%). Places with missing travel data always rank last.
 
-### 1. Road-Based Midpoint Calculation
-The app doesn't just find the geographic center—it calculates the true midpoint along the actual driving route:
-- Fetches the route between both locations via Google Directions API
-- Calculates total route distance
-- Finds the exact point that's halfway along the road
+[TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md) covers the full pipeline, the API layer, error handling and the release process.
 
-### 2. Venue Discovery & Optimization
-Once the midpoint is found, the app searches for venues and ranks them intelligently:
-- Searches multiple categories near the midpoint
-- Calculates travel times from **both** starting points to each venue
-- Scores venues using a weighted algorithm:
-  - **50%** Fairness (minimal difference in travel times)
-  - **30%** Quality (venue ratings and reviews)
-  - **20%** Convenience (total combined travel time)
+## Tech stack
 
-### 3. Smart Sorting Options
-- **Best Match** — Balanced score considering all factors
-- **Most Fair** — Smallest difference in travel times
-- **Highest Rated** — Best reviewed venues
-- **Shortest Distance** — Quickest to reach
-
----
-
-## Screenshots
-
-<p align="center">
-  <em>Coming soon</em>
-</p>
-
----
-
-## Tech Stack
-
-| Category | Technology |
-|----------|------------|
-| Framework | React Native 0.76 with Expo SDK 52 |
-| Language | TypeScript 5.3 |
-| Navigation | React Navigation 6 |
-| Maps | react-native-maps with Google Maps |
-| HTTP Client | Axios |
-| Animations | Lottie (lottie-react-native) |
-| State | React Hooks |
-| Location | expo-location |
-| Network Status | @react-native-community/netinfo |
-| Storage | @react-native-async-storage/async-storage |
-
----
+| Area | Technology |
+|---|---|
+| Framework | Expo SDK 58, React Native 0.88 (new architecture), React 19.3 |
+| Language | TypeScript 6 (strict) |
+| Navigation | React Navigation 7, native stack |
+| Maps | react-native-maps: Apple Maps on iOS, Google Maps on Android |
+| UI | @gorhom/bottom-sheet 5, Reanimated 4, Gesture Handler, expo-image, Lottie |
+| Data | axios, @tanstack/react-query, AsyncStorage |
+| Platform APIs | expo-location, NetInfo, expo-haptics |
+| Google Maps Platform | Places API (New), Geocoding, Directions, Distance Matrix, Maps SDK for Android |
+| Quality | Jest 30 + jest-expo + React Native Testing Library 14, ESLint 9, GitHub Actions |
 
 ## Prerequisites
 
-Before you begin, ensure you have the following installed:
+- **Node.js 22** (22.13 or newer; CI uses Node 22) and npm.
+- **iOS:** macOS with Xcode, an iOS Simulator and CocoaPods.
+- **Android:** Android Studio with the Android SDK, an emulator image, and the JDK it bundles.
+- **A Google Cloud project with billing enabled**, for the Google Maps Platform key.
+- *Optional, for cloud builds:* an Expo account and EAS CLI (`npm install -g eas-cli`, then `eas login`). The `build:*` and `submit:*` scripts call `eas` directly.
 
-- **Node.js** v18 or newer
-- **npm** or **yarn**
-- **Expo CLI** (`npm install -g expo-cli`)
-- **iOS Simulator** (macOS only) or **Android Emulator**
-- **Google Cloud Platform Account** with billing enabled
+The app uses Continuous Native Generation (CNG), so `ios/` and `android/` are not in the repo. `expo prebuild` (run for you by `expo run:*` and by EAS Build) generates them from `app.json` and `app.config.ts`, and they are gitignored.
 
-### Required Google APIs
+## Setup
 
-Enable these APIs in your [Google Cloud Console](https://console.cloud.google.com/):
-
-- Maps SDK for iOS
-- Maps SDK for Android
-- Places API
-- Directions API
-- Geocoding API
-
----
-
-## Installation
-
-### 1. Clone the Repository
+### 1. Install
 
 ```bash
-git clone https://github.com/yourusername/MeetHalfway.git
+git clone https://github.com/roshangthomas/MeetHalfway.git
 cd MeetHalfway
+npm ci
 ```
 
-### 2. Install Dependencies
+### 2. Configure environment variables
 
 ```bash
-npm install
+cp .env.example .env
 ```
 
-### 3. Configure Environment Variables
+| Variable | Required | Read in | Purpose |
+|---|---|---|---|
+| `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` | Yes | `src/config/env.ts` | The key for every Google web-service call (Places, Geocoding, Directions, Distance Matrix, place photos). Expo inlines it into the JavaScript bundle. |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | No | `app.config.ts` | Android Maps SDK key, written into the Android manifest at build time. If it is not set, the public key above is used. |
 
-Create a `.env` file in the project root:
+Use `.env` for local builds. For EAS builds, add the same variables as EAS environment variables (expo.dev → your project → Environment variables, or `eas env:create`) for each environment your build profiles use. `.env` is gitignored, so never commit a key.
+
+> Anything named `EXPO_PUBLIC_*` ships inside the app, where anyone can extract it. Protect the key with API restrictions and quotas, as described below.
+
+### 3. Set up Google Maps Platform
+
+In the [Google Cloud Console](https://console.cloud.google.com/google/maps-apis), enable these APIs on the project that owns the key:
+
+| API | Used for |
+|---|---|
+| **Places API (New)** | Address autocomplete, place lookup, Nearby Search, place details, photos |
+| **Geocoding API** | Typed addresses → coordinates; the area name shown during a search |
+| **Directions API** | The travel-time midpoint for two people, and the route lines on the map |
+| **Distance Matrix API** | Everyone's travel time to each candidate place |
+| **Maps SDK for Android** | The Android map (enable it on whichever key serves the map) |
+
+Notes:
+
+- You need **Places API (New)**, not the legacy "Places API". Every Places call goes to `places.googleapis.com/v1`.
+- iOS uses Apple Maps, so you don't need Maps SDK for iOS.
+- **Do not give `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` an Android-apps or iOS-apps application restriction.** The app calls the web services directly, and those requests don't send the app-identity headers such a restriction checks for. Google rejects them, so every search fails. Instead, set **API restrictions** that allow only the APIs above, and add quotas or budget alerts.
+- `GOOGLE_MAPS_ANDROID_API_KEY` is used only by the Maps SDK, so you can restrict it to Android apps (package `com.whatshalfway` plus the SHA-1 fingerprints of the signing certificates: the EAS keystore and, for Play releases, the Play app-signing key) and to Maps SDK for Android.
+
+## Running the app
+
+### Simulator or emulator (development build)
 
 ```bash
-GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
-GOOGLE_PLACES_API_KEY=your_google_places_api_key_here
+npm run ios       # npx expo run:ios     — builds and opens the iOS Simulator
+npm run android   # npx expo run:android — builds and opens the Android emulator
 ```
 
-> **Note:** Both variables can use the same API key if your key has all required APIs enabled.
+These commands generate the native project, compile a debug build, install it and start Metro. After that, keep Metro running (or restart it with `npm start`) and JavaScript changes reload in place.
 
-### 4. iOS Setup (macOS only)
+You need to rebuild (run `expo run:*` again, and add `npx expo prebuild --clean` if something looks stale) when you:
 
-```bash
-cd ios
-pod install
-cd ..
-```
+- change `app.json`, `app.config.ts` or `plugins/`
+- add or upgrade a native dependency
+- change `GOOGLE_MAPS_ANDROID_API_KEY`
 
-### 5. Start the Development Server
+When you change `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`, a Metro restart is enough: `npx expo start --clear`.
 
-```bash
-npm start
-```
+The project uses development builds, not Expo Go. Its config plugins (the Android Maps key and the Android light theme) only take effect in a native build.
 
----
+To simulate a location, use Features → Location in the iOS Simulator, or the emulator's Extended controls → Location. [docs/TESTING.md](docs/TESTING.md) has the full device checklist.
 
-## Configuration
+### Physical device
 
-### Environment Variables
+- **Local build:** connect the device and run `npx expo run:ios --device` or `npx expo run:android --device`. iOS needs a signing team set up in Xcode.
+- **EAS preview build:** an installable build you can share without a local toolchain:
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `GOOGLE_MAPS_API_KEY` | Google Maps API key for maps display | Yes |
-| `GOOGLE_PLACES_API_KEY` | Google Places API key for venue search | Yes |
+  ```bash
+  npm run build:preview                            # Android APK, internal distribution
+  eas build --profile preview --platform ios       # iOS ad hoc build; register devices first with `eas device:create`
+  ```
 
-### Customization Options
+## Scripts
 
-| File | What You Can Customize |
-|------|----------------------|
-| `src/services/location.ts` | Search radius, scoring weights |
-| `src/constants/colors.ts` | App color scheme |
-| `src/types.ts` | Place categories |
-| `src/components/TravelModePicker.tsx` | Available travel modes |
+| Script | What it does |
+|---|---|
+| `npm start` | Start Metro (`expo start`) for an installed development build |
+| `npm run ios` / `npm run android` | Build, install and launch a debug build (`expo run:ios` / `expo run:android`) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | `expo lint` on `src/` (ESLint 9, `eslint-config-expo`, `no-console` as an error) |
+| `npm test` | Jest |
+| `npm run verify` | Typecheck, lint, then `jest --ci`. This is the merge gate. |
+| `npm run build:dev` | EAS build, `development` profile (Android APK, internal) |
+| `npm run build:preview` | EAS build, `preview` profile (Android APK, internal) |
+| `npm run build:prod` | EAS build, `production` profile (Android App Bundle, build number auto-incremented) |
+| `npm run submit:android` | `eas submit --platform android` (Play Console, internal track) |
+| `npm run build:submit` | Production Android build, submitted automatically when it finishes |
 
----
+## Quality gates
 
-## Usage
+- **CI:** `.github/workflows/ci.yml` runs `npm ci` and `npm run verify` on Node 22 for every pull request and every push to `main`. Verify must pass before a PR is merged.
+- **Bug review:** every PR also gets a `review-bugbot` review before merge (`.claude/skills/review-bugbot/SKILL.md`). This is a pass over the diff that reports only verified defects. High and Medium findings are fixed before merging, or explicitly accepted.
+- **Conventions:** the project rules are in [CLAUDE.md](CLAUDE.md). Highlights: use `logger` instead of `console`, take user-facing text from `src/constants/messages.ts`, use design tokens instead of magic numbers, and don't use `any` or `@ts-ignore`. Use Conventional Commits.
 
-### Running on iOS Simulator
-
-```bash
-npm run ios
-```
-
-### Running on Android Emulator
-
-```bash
-npm run android
-```
-
-### Running on Physical Device
-
-1. Install **Expo Go** from the App Store or Play Store
-2. Run `npm start`
-3. Scan the QR code with Expo Go (Android) or Camera app (iOS)
-
----
-
-## Project Structure
+## Project structure
 
 ```
-MeetHalfway/
-├── App.tsx                    # App entry point & navigation setup
-├── src/
-│   ├── api/
-│   │   └── client.ts          # Axios client configuration
-│   ├── components/
-│   │   ├── AnimatedSplash.tsx # Splash screen animation
-│   │   ├── CategoryPicker.tsx # Place category selection
-│   │   ├── ErrorBoundary.tsx  # Error handling wrapper
-│   │   ├── FilterModal.tsx    # Results filtering UI
-│   │   ├── LoadingOverlay.tsx # Loading state overlay
-│   │   ├── LocationInput.tsx  # Address autocomplete input
-│   │   ├── Map.tsx            # Google Maps component
-│   │   ├── OfflineNotice.tsx  # Network status banner
-│   │   ├── RestaurantList.tsx # Venue results list
-│   │   ├── SortModal.tsx      # Results sorting UI
-│   │   └── TravelModePicker.tsx
-│   ├── constants/
-│   │   ├── colors.ts          # Color palette
-│   │   └── index.ts           # App constants
-│   ├── hooks/
-│   │   ├── useDebounce.ts     # Debounce hook
-│   │   └── useLocationPermission.ts
-│   ├── screens/
-│   │   ├── HomeScreen.tsx     # Main search screen
-│   │   ├── ResultsScreen.tsx  # Search results
-│   │   ├── RestaurantDetailScreen.tsx
-│   │   ├── ChangeLocationScreen.tsx
-│   │   ├── LocationPermissionScreen.tsx
-│   │   └── NoResultsScreen.tsx
-│   ├── services/
-│   │   ├── location.ts        # Location & midpoint logic
-│   │   └── places.ts          # Google Places API calls
-│   ├── styles/
-│   │   ├── App.styles.ts
-│   │   └── Results.styles.ts
-│   ├── types/
-│   │   ├── api.ts             # API response types
-│   │   └── env.d.ts           # Environment type definitions
-│   ├── utils/
-│   │   ├── duration.ts        # Time parsing utilities
-│   │   ├── formatting.ts      # Display formatters
-│   │   ├── logger.ts          # Logging utility
-│   │   └── settings.ts        # Device settings helpers
-│   └── types.ts               # Shared TypeScript types
-├── assets/                    # Images, icons, animations
-├── android/                   # Android native code
-├── ios/                       # iOS native code
-└── package.json
+App.tsx                  App shell: providers, native-stack navigator, splash
+app.json, app.config.ts  Expo config; app.config.ts adds the Android Maps key from the environment
+eas.json                 EAS Build / Submit profiles
+plugins/                 Config plugins (withAndroidLightTheme)
+__mocks__/               Jest stand-in for react-native-maps
+src/
+  api/                   axios clients for Google (legacy + Places (New)), TTL LRU cache, error mapping
+  components/            Shared components (FilterModal, LocationInput, ErrorBoundary, OfflineNotice, …)
+    home/                Home map, sheet, route block, travel-mode and category pickers
+    search/              Search progress overlay
+    results/             Results map, sheet rows, sort chips, travel split bar, selection hooks
+    map/                 Markers, result pins, route polylines, map framing
+    detail/              Place detail sections (hours, travel comparison, action bar)
+    location/            Permission and manual-location building blocks
+  config/env.ts          Reads EXPO_PUBLIC_GOOGLE_MAPS_API_KEY
+  constants/             Design tokens, copy and messages, map and search constants
+  hooks/                 useUserLocation, useParticipants, useMeetingSearch, useSearchPreferences, usePlaceDetails, …
+  navigation/            Navigation container ref (used by ErrorBoundary)
+  providers/             QueryProvider, SavedPlacesProvider
+  screens/               Home, Results, RestaurantDetail, ChangeLocation, LocationPermission, NoResults
+  services/              Search pipeline (meetingSearch, midpoint, scoring), Places, Geocoding, Distance Matrix, device location
+  styles/                StyleSheets for the detail and location screens
+  test-utils/            Test helpers (contrast checks, safe area, results screen)
+  types.ts, types/api.ts App types; Google response types and type guards
+  utils/                 Pure helpers (formatting, sorting, hours, split bar, search progress, …)
+docs/TESTING.md          Device testing guide
+docs/superpowers/plans/  The 2026-11 remediation plan (history and decisions)
 ```
-
----
-
-## Building for Production
-
-### Using EAS Build (Recommended)
-
-#### 1. Install EAS CLI
-
-```bash
-npm install -g eas-cli
-eas login
-```
-
-#### 2. Store API Keys Securely
-
-```bash
-eas secret:create --scope project --name GOOGLE_MAPS_API_KEY --value "YOUR_API_KEY"
-```
-
-#### 3. Build for Android
-
-```bash
-eas build --platform android --profile production
-```
-
-#### 4. Build for iOS
-
-```bash
-eas build --platform ios --profile production
-```
-
-### Local Builds
-
-#### Android APK
-
-```bash
-cd android
-./gradlew assembleRelease
-```
-
-#### iOS Archive
-
-```bash
-cd ios
-xcodebuild -workspace MeetHalfway.xcworkspace -scheme MeetHalfway archive
-```
-
----
-
-## Location Permissions
-
-The app requires location access to function:
-
-| Platform | Permission Level | Notes |
-|----------|-----------------|-------|
-| iOS | When In Use | Prompted on first launch |
-| Android | Fine Location | May need manual enable in Settings |
-
-### Troubleshooting Permissions
-
-**iOS:**
-- Go to Settings > Privacy > Location Services > MeetHalfway
-
-**Android:**
-- Go to Settings > Apps > MeetHalfway > Permissions > Location
-
----
 
 ## Troubleshooting
 
-### Common Issues
+| Symptom | Likely cause and fix |
+|---|---|
+| Metro logs `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY is not set`, and searches end with "API key is invalid or expired" | `.env` is missing or Metro started before you created it. Add the key and restart with `npx expo start --clear`. For EAS builds, set the EAS environment variable. |
+| Every search ends with "API key is invalid or expired. Please check your configuration." and Metro logs `Google API POST /places:searchNearby failed: API_KEY_INVALID (HTTP 403 PERMISSION_DENIED)` | **Places API (New)** isn't enabled on the key's project, or the key's API restrictions leave it out. Enable it (not the legacy Places API) and allow it on the key. |
+| Same message, logged as `GET /geocode/json`, `/directions/json` or `/distancematrix/json` failing with `REQUEST_DENIED` | Geocoding, Directions or Distance Matrix isn't enabled or allowed on the key, or billing is off for the project. |
+| Autocomplete shows nothing, photos fall back to the placeholder, and searches fail even though all the APIs are enabled | The key has an **Android apps** or **iOS apps** application restriction. Remove it from `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` and rely on API restrictions instead (see setup step 3). |
+| Android: the Home map is blank or the app closes when it opens | The build had no Maps SDK key, or Maps SDK for Android isn't enabled for it. Set `GOOGLE_MAPS_ANDROID_API_KEY` (or the public key) before building, enable the SDK, and rebuild. The key is read at build time. |
+| "API request limit exceeded" | Quota reached. Check quotas and billing in the Cloud Console. |
+| The Location Access screen keeps appearing, or Home can't find you | Grant location in Settings → Whats Halfway (iOS) or App info → Permissions (Android), turn on Location Services, or enter an address manually (the app remembers it while location stays unavailable). |
+| Odd Metro or bundling errors | `npx expo start --clear`. If native config changed, run `npx expo prebuild --clean` and rebuild. |
 
-| Issue | Solution |
-|-------|----------|
-| Map not loading | Verify Google Maps API key is correct and has required APIs enabled |
-| "OVER_QUERY_LIMIT" error | Check your Google Cloud billing and API quotas |
-| Location not found | Ensure location permissions are granted and GPS is enabled |
-| Build fails on iOS | Run `cd ios && pod install && cd ..` |
-| Metro bundler errors | Clear cache with `npm start -- --reset-cache` |
+## Documentation
 
-### Clearing Cache
-
-```bash
-# Clear Metro bundler cache
-npm start -- --reset-cache
-
-# Clear Watchman cache (macOS)
-watchman watch-del-all
-
-# Clear npm cache
-npm cache clean --force
-
-# Reinstall dependencies
-rm -rf node_modules
-npm install
-```
-
----
-
-## API Rate Limits
-
-Be mindful of Google API quotas:
-
-| API | Free Tier | Notes |
-|-----|-----------|-------|
-| Places API | $200/month credit | ~5,000 requests |
-| Directions API | $200/month credit | ~40,000 requests |
-| Geocoding API | $200/month credit | ~40,000 requests |
-
-Consider implementing caching for production use.
-
----
-
-## Contributing
-
-We welcome contributions! Here's how to get started:
-
-### 1. Fork the Repository
-
-Click the "Fork" button on GitHub.
-
-### 2. Create a Feature Branch
-
-```bash
-git checkout -b feature/amazing-feature
-```
-
-### 3. Make Your Changes
-
-Follow the existing code style and patterns.
-
-### 4. Test Your Changes
-
-```bash
-npm start
-# Test on both iOS and Android
-```
-
-### 5. Commit and Push
-
-```bash
-git commit -m "Add amazing feature"
-git push origin feature/amazing-feature
-```
-
-### 6. Open a Pull Request
-
-Submit a PR with a clear description of your changes.
-
----
-
-## Roadmap
-
-- [ ] Offline mode with cached results
-- [ ] User accounts and favorite locations
-- [ ] Group meetups (3+ people)
-- [ ] Real-time traffic consideration
-- [ ] Venue reservations integration
-- [ ] Dark mode support
-
----
+- [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md): architecture, search pipeline, API layer, testing, build and release, known limitations
+- [docs/TESTING.md](docs/TESTING.md): device testing guide, with setup steps and a per-screen checklist
+- [CODE_QUALITY_IMPROVEMENTS.md](CODE_QUALITY_IMPROVEMENTS.md): code-quality work, done and open
+- [FUTURE_ENHANCEMENTS.md](FUTURE_ENHANCEMENTS.md): ideas and their status
+- [docs/superpowers/plans/2026-11-28-meethalfway-remediation.md](docs/superpowers/plans/2026-11-28-meethalfway-remediation.md): the remediation and redesign plan
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## Acknowledgments
-
-- [Google Maps Platform](https://developers.google.com/maps) for location services
-- [Expo](https://expo.dev) for the amazing React Native toolchain
-- [LottieFiles](https://lottiefiles.com) for animation assets
-
----
-
-<p align="center">
-  Made with ❤️ for people who want to meet in the middle
-</p>
+MIT. See [LICENSE](LICENSE).
