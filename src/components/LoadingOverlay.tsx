@@ -9,6 +9,7 @@ import {
     FONT_SIZES,
     INFO_MESSAGES,
     SPACING,
+    Z_INDEX,
 } from '../constants';
 
 const TIMEOUT_MS = 30000;
@@ -90,8 +91,8 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.SURFACE,
         justifyContent: 'center',
         alignItems: 'center',
-        zIndex: 9999,
-        elevation: Platform.OS === 'android' ? 9999 : undefined,
+        zIndex: Z_INDEX.OVERLAY,
+        elevation: Platform.OS === 'android' ? Z_INDEX.OVERLAY : undefined,
     },
     animation: {
         width: ANIMATION_SIZE,
@@ -111,7 +112,7 @@ const styles = StyleSheet.create({
         borderRadius: BORDER_RADIUS.MEDIUM,
     },
     cancelButtonText: {
-        color: COLORS.SURFACE,
+        color: COLORS.WHITE,
         fontSize: FONT_SIZES.LARGE,
         fontWeight: '600',
     },

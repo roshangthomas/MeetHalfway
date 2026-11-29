@@ -4,6 +4,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { OfflineNotice } from '../OfflineNotice';
 import { ERROR_MESSAGES } from '../../constants';
+import { AA_SMALL_TEXT, renderedTextContrast } from '../../test-utils/contrast';
 
 type NetInfoListener = (state: Pick<NetInfoState, 'isConnected'>) => void;
 
@@ -21,7 +22,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 jest.mock('react-native-safe-area-context', () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock('@expo/vector-icons', () => ({ FontAwesome: () => null }));
+jest.mock('@expo/vector-icons', () => jest.requireActual('../../test-utils/vectorIcons'));
 
 async function setConnected(isConnected: boolean) {
     await act(async () => mockListeners.forEach((listener) => listener({ isConnected })));
@@ -51,6 +52,16 @@ describe('OfflineNotice', () => {
         expect(alert).toHaveTextContent(/No Internet Connection/);
         expect(alert).toHaveProp('accessibilityLiveRegion', 'polite');
     });
+
+    it.each([ERROR_MESSAGES.OFFLINE_TITLE, ERROR_MESSAGES.OFFLINE_BODY])(
+        'should render "%s" with at least 4.5:1 contrast',
+        async (text) => {
+            await render(<OfflineNotice />);
+            await setConnected(false);
+
+            expect(renderedTextContrast(screen.getByText(text))).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
+        },
+    );
 
     it('should unsubscribe from connectivity changes on unmount', async () => {
         const { unmount } = await render(<OfflineNotice />);

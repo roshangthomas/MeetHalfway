@@ -25,3 +25,5 @@ export {
     type InfoMessageKey,
 } from './messages';
 export { FAIRNESS_THRESHOLDS } from './map';
+export { Z_INDEX } from './spacing';
+export { FILTER_COPY, SPLASH_COPY } from './messages';

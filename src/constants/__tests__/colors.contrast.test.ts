@@ -1,26 +1,5 @@
 import { COLORS, PARTICIPANT_COLORS, PARTICIPANT_TEXT_COLORS } from '..';
-
-/** WCAG 2.x relative luminance of a #RRGGBB colour. */
-const relativeLuminance = (hex: string): number => {
-    const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-    if (!match) {
-        throw new Error(`Expected a #RRGGBB colour, got ${hex}`);
-    }
-    const [red, green, blue] = match.slice(1).map((channel) => {
-        const value = parseInt(channel, 16) / 255;
-        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-};
-
-/** WCAG 2.x contrast ratio between two #RRGGBB colours (1–21). */
-const contrastRatio = (first: string, second: string): number => {
-    const [lighter, darker] = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05);
-};
-
-/** AA for text under 18.66px bold / 24px regular. All text pairs below include such sizes. */
-const AA_SMALL_TEXT = 4.5;
+import { AA_LARGE_TEXT, AA_SMALL_TEXT, contrastRatio } from '../../test-utils/contrast';
 
 describe('contrastRatio', () => {
     it('should give 21:1 for black on white', () => {
@@ -90,5 +69,70 @@ describe('redesign text colours', () => {
 
     it('should use the primary text colour for the user, matching the user’s blue dot', () => {
         expect(PARTICIPANT_TEXT_COLORS[0]).toBe(COLORS.PRIMARY_TEXT);
+    });
+});
+
+/**
+ * Every text/background pair the shared components (FilterModal, RatingDisplay,
+ * FairnessBadge, ErrorBoundary, OfflineNotice, LoadingOverlay, AnimatedSplash) use.
+ */
+const COMPONENT_TEXT_PAIRS: Record<string, TextPair[]> = {
+    // Sheet on BACKGROUND: title and labels, slider value and field label, validation
+    // error, Reset; white Apply label on its fill.
+    FilterModal: [
+        pair('TEXT', COLORS.TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('ERROR', COLORS.ERROR, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('PRIMARY_TEXT', COLORS.PRIMARY_TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
+    ],
+    // Rating and review count, on white cards or the BACKGROUND screen.
+    RatingDisplay: [
+        pair('TEXT', COLORS.TEXT, 'SURFACE', COLORS.SURFACE),
+        pair('TEXT', COLORS.TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'SURFACE', COLORS.SURFACE),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'BACKGROUND', COLORS.BACKGROUND),
+    ],
+    // White label on each level's fill.
+    FairnessBadge: [
+        pair('WHITE', COLORS.WHITE, 'SUCCESS_TEXT', COLORS.SUCCESS_TEXT),
+        pair('WHITE', COLORS.WHITE, 'WARNING_TEXT', COLORS.WARNING_TEXT),
+        pair('WHITE', COLORS.WHITE, 'ERROR', COLORS.ERROR),
+    ],
+    // Full-screen fallback on BACKGROUND: title, body, outlined Go to Home; Try Again fill.
+    ErrorBoundary: [
+        pair('TEXT', COLORS.TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('PRIMARY_TEXT', COLORS.PRIMARY_TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
+    ],
+    OfflineNotice: [
+        pair('WHITE', COLORS.WHITE, 'OFFLINE_BG', COLORS.OFFLINE_BG),
+        pair('OFFLINE_TEXT_SECONDARY', COLORS.OFFLINE_TEXT_SECONDARY, 'OFFLINE_BG', COLORS.OFFLINE_BG),
+    ],
+    LoadingOverlay: [
+        pair('TEXT', COLORS.TEXT, 'SURFACE', COLORS.SURFACE),
+        pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
+    ],
+    AnimatedSplash: [pair('TEXT', COLORS.TEXT, 'WHITE', COLORS.WHITE)],
+};
+
+/** Text of at least 18.66px bold or 24px regular, where AA asks for 3:1. */
+const COMPONENT_LARGE_TEXT_PAIRS: Record<string, TextPair[]> = {
+    // 24px bold app name.
+    AnimatedSplash: [pair('PRIMARY', COLORS.PRIMARY, 'WHITE', COLORS.WHITE)],
+};
+
+describe('shared component text colours', () => {
+    describe.each(Object.entries(COMPONENT_TEXT_PAIRS))('%s', (_component, pairs) => {
+        it.each(pairs)('should give $name at least 4.5:1', ({ text, background }) => {
+            expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
+        });
+    });
+
+    describe.each(Object.entries(COMPONENT_LARGE_TEXT_PAIRS))('%s large text', (_component, pairs) => {
+        it.each(pairs)('should give $name at least 3:1', ({ text, background }) => {
+            expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(AA_LARGE_TEXT);
+        });
     });
 });
