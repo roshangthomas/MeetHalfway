@@ -19,7 +19,7 @@ npm ci
 ### EAS
 - Rename the EAS environment variable to `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (and add `GOOGLE_MAPS_ANDROID_API_KEY` if you use one).
 - Run `eas credentials -p android` and confirm EAS holds the Play upload keystore. The old `build.gradle` signing config is gone now that `android/` is generated.
-- Supply a 1024×1024 app icon for iOS (the current `assets/icon.png` is 512px).
+- Use a 1024×1024 app icon for iOS. The current `assets/icon.png` is 512px; a 1024px icon in the new design is in `assets/store/ios/AppIcon-1024.png`.
 
 ## 2. Running the app
 - **Development build (recommended):** `npx expo run:ios` (needs Xcode) or `npx expo run:android` (needs Android Studio / SDK and JDK 17).
