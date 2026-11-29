@@ -58,6 +58,7 @@ export const ManualLocationForm = React.memo<ManualLocationFormProps>(
                         onChangeText={changeAddress}
                         onPlaceSelected={selectPlace}
                         placeholder={LOCATION_COPY.ADDRESS_PLACEHOLDER}
+                        accessibilityLabel={title}
                         onInputFocus={onInputFocus}
                     />
                 </View>
