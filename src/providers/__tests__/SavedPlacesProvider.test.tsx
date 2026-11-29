@@ -51,6 +51,24 @@ describe('SavedPlacesProvider', () => {
         expect(screen.getByText('Detail heart: saved')).toBeOnTheScreen();
     });
 
+    it('should keep a saved place when the screen that saved it unmounts and another mounts', async () => {
+        const ListToDetail = ({ showDetail }: { showDetail: boolean }) => (
+            <SavedPlacesProvider>
+                {showDetail ? <SaveButton placeId="cafe-1" label="Detail heart" /> : <SaveButton placeId="cafe-1" label="List heart" />}
+            </SavedPlacesProvider>
+        );
+        const { rerender } = await render(<ListToDetail showDetail={false} />);
+        await screen.findByText('List heart: not saved');
+        await fireEvent.press(screen.getByRole('button', { name: 'List heart' }));
+
+        await rerender(<ListToDetail showDetail />);
+        expect(screen.getByText('Detail heart: saved')).toBeOnTheScreen();
+        await rerender(<ListToDetail showDetail={false} />);
+
+        expect(screen.getByText('List heart: saved')).toBeOnTheScreen();
+        expect(await readStoredIds()).toEqual(['cafe-1']);
+    });
+
     it('should load ids persisted by a previous session', async () => {
         await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(['cafe-1']));
 

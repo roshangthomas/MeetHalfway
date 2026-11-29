@@ -343,13 +343,6 @@ const localStyles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 6,
   },
-  helperText: {
-    fontSize: 13,
-    color: COLORS.TEXT_SECONDARY,
-    marginBottom: 12,
-    textAlign: 'center',
-    fontStyle: 'italic',
-  },
   textLink: {
     alignSelf: 'center',
     padding: 6,
@@ -387,13 +380,6 @@ const localStyles = StyleSheet.create({
     color: COLORS.TEXT,
     marginBottom: SPACING.SMALL,
     textAlign: 'center',
-  },
-  headerSubtitle: {
-    fontSize: FONT_SIZES.MEDIUM,
-    color: COLORS.TEXT_SECONDARY,
-    textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: SPACING.MEDIUM,
   },
   explanationText: {
     fontSize: FONT_SIZES.MEDIUM,

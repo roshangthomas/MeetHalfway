@@ -53,12 +53,10 @@ function permission(status: ExpoLocation.PermissionStatus, canAskAgain = true): 
 
 function deferred<T>() {
     let resolve: (value: T) => void = () => undefined;
-    let reject: (reason: unknown) => void = () => undefined;
-    const promise = new Promise<T>((res, rej) => {
+    const promise = new Promise<T>((res) => {
         resolve = res;
-        reject = rej;
     });
-    return { promise, resolve, reject };
+    return { promise, resolve };
 }
 
 async function rememberManualLocation(location: Location, address: string) {
@@ -70,7 +68,6 @@ beforeEach(async () => {
     jest.restoreAllMocks();
     jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     jest.spyOn(logger, 'error').mockImplementation(() => undefined);
-    jest.spyOn(logger, 'info').mockImplementation(() => undefined);
     await AsyncStorage.clear();
     mockExpoLocation.hasServicesEnabledAsync.mockResolvedValue(true);
     mockExpoLocation.getForegroundPermissionsAsync.mockResolvedValue(permission(PermissionStatus.GRANTED));
@@ -130,10 +127,8 @@ describe('useUserLocation', () => {
         await waitFor(() => expect(result.current.status).toBe('unavailable'));
         expect(result.current.location).toBeNull();
         expect(result.current.error).toBe(ERROR_MESSAGES.LOCATION_TIMEOUT);
-    });
-
-    it('should not claim a fallback location in the timeout message', () => {
-        expect(ERROR_MESSAGES.LOCATION_TIMEOUT).not.toMatch(/last known/i);
+        // No location was used, so the message must not claim a fallback.
+        expect(result.current.error).not.toMatch(/last known/i);
     });
 
     it('should show a generic message when an unexpected error makes the location unavailable', async () => {
