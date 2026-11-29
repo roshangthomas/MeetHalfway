@@ -184,6 +184,7 @@ src/
   test-utils/            Test helpers (contrast checks, safe area, results screen)
   types.ts, types/api.ts App types; Google response types and type guards
   utils/                 Pure helpers (formatting, sorting, hours, split bar, search progress, …)
+docs/HANDOFF.md          Handoff notes from the November 2026 remediation
 docs/TESTING.md          Device testing guide
 docs/superpowers/plans/  The 2026-11 remediation plan (history and decisions)
 ```
@@ -204,6 +205,7 @@ docs/superpowers/plans/  The 2026-11 remediation plan (history and decisions)
 ## Documentation
 
 - [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md): architecture, search pipeline, API layer, testing, build and release, known limitations
+- [docs/HANDOFF.md](docs/HANDOFF.md): handoff from the November 2026 remediation and redesign: what changed, manual setup steps, open items
 - [docs/TESTING.md](docs/TESTING.md): device testing guide, with setup steps and a per-screen checklist
 - [CODE_QUALITY_IMPROVEMENTS.md](CODE_QUALITY_IMPROVEMENTS.md): code-quality work, done and open
 - [FUTURE_ENHANCEMENTS.md](FUTURE_ENHANCEMENTS.md): ideas and their status
