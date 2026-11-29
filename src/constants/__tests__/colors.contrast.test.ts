@@ -1,26 +1,5 @@
 import { COLORS, PARTICIPANT_COLORS, PARTICIPANT_TEXT_COLORS } from '..';
-
-/** WCAG 2.x relative luminance of a #RRGGBB colour. */
-const relativeLuminance = (hex: string): number => {
-    const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-    if (!match) {
-        throw new Error(`Expected a #RRGGBB colour, got ${hex}`);
-    }
-    const [red, green, blue] = match.slice(1).map((channel) => {
-        const value = parseInt(channel, 16) / 255;
-        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-};
-
-/** WCAG 2.x contrast ratio between two #RRGGBB colours (1–21). */
-const contrastRatio = (first: string, second: string): number => {
-    const [lighter, darker] = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05);
-};
-
-/** AA for text under 18.66px bold / 24px regular. All text pairs below include such sizes. */
-const AA_SMALL_TEXT = 4.5;
+import { AA_SMALL_TEXT, contrastRatio } from '../../test-utils/contrast';
 
 describe('contrastRatio', () => {
     it('should give 21:1 for black on white', () => {
