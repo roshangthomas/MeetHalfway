@@ -10,7 +10,12 @@ export {
     isKnownErrorMessage,
 } from './errors';
 export { renderPriceLevelText, priceLevelFromApi } from './priceLevel';
-export { getTodayHoursText, getVenueWeekdayIndex, splitWeekdayDescription } from './businessHours';
+export {
+    getTodayHoursText,
+    getTodayDescriptionIndex,
+    getVenueWeekdayIndex,
+    splitWeekdayDescription,
+} from './businessHours';
 export {
     getAppleMapsDirectionFlag,
     getDirectionsUrl,

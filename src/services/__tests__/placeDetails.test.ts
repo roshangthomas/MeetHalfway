@@ -31,7 +31,8 @@ describe('getPlaceDetails', () => {
 
         const [path, params, , options] = mockGet.mock.calls[0];
         expect(path).toBe('/places/p1');
-        expect(params).toEqual({});
+        // English day names, so the detail screen can find today's entry by name.
+        expect(params).toEqual({ languageCode: 'en' });
         expect(options.fieldMask.split(',').sort()).toEqual(
             [
                 'id',

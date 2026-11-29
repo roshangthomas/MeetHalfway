@@ -21,7 +21,7 @@ import {
     isAppError,
     isCancellation,
     getTodayHoursText,
-    getVenueWeekdayIndex,
+    getTodayDescriptionIndex,
     splitWeekdayDescription,
     getDirectionsUrl,
     getShareUrl,
@@ -140,7 +140,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
     const now = new Date();
     const weekdayDescriptions = detailedRestaurant.openingHours?.weekdayDescriptions ?? [];
     const todayHours = getTodayHoursText(detailedRestaurant.openingHours, detailedRestaurant.utcOffsetMinutes, now);
-    const todayIndex = getVenueWeekdayIndex(detailedRestaurant.utcOffsetMinutes, now);
+    const todayIndex = getTodayDescriptionIndex(detailedRestaurant.openingHours, detailedRestaurant.utcOffsetMinutes, now);
 
     // --- Business hours ---
     const renderBusinessHours = () => {

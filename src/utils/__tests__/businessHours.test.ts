@@ -1,5 +1,10 @@
 import { INFO_MESSAGES } from '../../constants';
-import { getTodayHoursText, getVenueWeekdayIndex, splitWeekdayDescription } from '../businessHours';
+import {
+    getTodayDescriptionIndex,
+    getTodayHoursText,
+    getVenueWeekdayIndex,
+    splitWeekdayDescription,
+} from '../businessHours';
 
 // Places API (New) separates times with narrow no-break / thin spaces.
 const NNBSP = ' ';
@@ -15,6 +20,24 @@ const WEEK = {
         'Saturday: 12:00 – 11:00 PM',
         'Sunday: Closed',
     ],
+};
+
+// Google warns the list order depends on locale; some locales start the week on Sunday.
+const SUNDAY_FIRST = {
+    weekdayDescriptions: [
+        'Sunday: Closed',
+        'Monday: 9:00 AM – 5:00 PM',
+        'Tuesday: 10:00 AM – 6:00 PM',
+        'Wednesday: 11:00 AM – 7:00 PM',
+        'Thursday: 12:00 – 8:00 PM',
+        'Friday: 1:00 – 9:00 PM',
+        'Saturday: 2:00 – 10:00 PM',
+    ],
+};
+
+// Day names the app does not recognise: position is the only signal left.
+const UNNAMED_WEEK = {
+    weekdayDescriptions: ['lunes: A', 'martes: B', 'miércoles: C', 'jueves: D', 'viernes: E', 'sábado: F', 'domingo: G'],
 };
 
 const MONDAY_NOON_UTC = new Date(Date.UTC(2026, 10, 30, 12, 0));
@@ -63,6 +86,10 @@ describe('getTodayHoursText', () => {
         expect(getTodayHoursText(WEEK, 0, now)).toBe(expected);
     });
 
+    it("should return the venue-local day's hours from a Sunday-first list", () => {
+        expect(getTodayHoursText(SUNDAY_FIRST, 9 * 60, TUESDAY_4AM_UTC)).toBe('10:00 AM – 6:00 PM');
+    });
+
     it.each([[null], [undefined], [{ weekdayDescriptions: [] }]])(
         'should return the hours-unavailable message for %p',
         (hours) => {
@@ -74,6 +101,20 @@ describe('getTodayHoursText', () => {
         expect(getTodayHoursText({ weekdayDescriptions: ['Monday: Closed'] }, 0, SUNDAY_NOON_UTC)).toBe(
             INFO_MESSAGES.HOURS_NOT_AVAILABLE
         );
+    });
+});
+
+describe('getTodayDescriptionIndex', () => {
+    it('should pick the entry named after the venue-local day in a Sunday-first list', () => {
+        expect(getTodayDescriptionIndex(SUNDAY_FIRST, 9 * 60, TUESDAY_4AM_UTC)).toBe(2);
+    });
+
+    it('should fall back to the Monday-first position when no entry names the day', () => {
+        expect(getTodayDescriptionIndex(UNNAMED_WEEK, 9 * 60, TUESDAY_4AM_UTC)).toBe(1);
+    });
+
+    it('should return null when there are no hours', () => {
+        expect(getTodayDescriptionIndex(null, 0, MONDAY_NOON_UTC)).toBeNull();
     });
 });
 
