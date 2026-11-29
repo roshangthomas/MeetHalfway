@@ -3,7 +3,7 @@ import type { Ref } from 'react';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { HOME_COPY } from '../../constants';
 import { MIN_CATEGORIES, PLACE_CATEGORY_LABELS, type PlaceCategory } from '../../types';
-import { hapticSelection } from '../../utils/haptics';
+import { hapticSelection } from '../../utils';
 import { PickerOption, PickerSheet } from './PickerSheet';
 
 const CATEGORY_ORDER = Object.keys(PLACE_CATEGORY_LABELS).filter(

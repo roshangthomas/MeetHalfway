@@ -19,11 +19,7 @@ jest.mock('../../utils/haptics', () => ({
     hapticSuccess: jest.fn(),
     hapticSelection: jest.fn(),
 }));
-jest.mock('../../components/StaticMapPreview', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../components/LoadingOverlay', () => ({ LoadingOverlay: () => null }));
 jest.mock('../../components/OfflineNotice', () => ({ OfflineNotice: () => null }));
-jest.mock('../../components/TravelModePicker', () => ({ TravelModePicker: () => null }));
-jest.mock('../../components/CategoryPicker', () => ({ CategoryPicker: () => null }));
 jest.mock('../../components/LocationInput', () => {
     const { Pressable: MockPressable, Text: MockText } = jest.requireActual<typeof import('react-native')>('react-native');
     return {

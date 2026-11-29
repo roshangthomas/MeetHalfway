@@ -18,11 +18,18 @@ import {
     RESULTS_SNAP_POINTS,
 } from '../components/results/resultsSheet';
 import { COLORS, RESULTS_COPY, SHADOWS, SHEET_RADIUS, SPACING, TYPE_SCALE } from '../constants';
-import { useSavedPlaces } from '../hooks/useSavedPlaces';
+import { useSavedPlaces } from '../hooks';
 import type { Restaurant, RootStackParamList, SortOption } from '../types';
-import { hapticLight, hapticSelection } from '../utils/haptics';
-import { countActiveFilters, DEFAULT_RESULT_FILTERS, placesCountTitle } from '../utils/resultsView';
-import { filterRestaurants, sortRestaurants, type RestaurantFilters } from '../utils/sortRestaurants';
+import {
+    countActiveFilters,
+    DEFAULT_RESULT_FILTERS,
+    filterRestaurants,
+    hapticLight,
+    hapticSelection,
+    placesCountTitle,
+    sortRestaurants,
+    type RestaurantFilters,
+} from '../utils';
 
 type ResultsScreenProps = NativeStackScreenProps<RootStackParamList, 'Results'>;
 

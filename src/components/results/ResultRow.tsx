@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { BORDER_RADIUS, COLORS, MIN_TOUCH_TARGET, RESULTS_COPY, SPACING, SPLIT_COPY, TYPE_SCALE } from '../../constants';
 import type { Restaurant } from '../../types';
-import { restaurantMeta, resultRowAccessibilityLabel, saveButtonLabel } from '../../utils/resultsView';
+import { restaurantMeta, resultRowAccessibilityLabel, saveButtonLabel } from '../../utils';
 import { TravelSplitBar } from './TravelSplitBar';
 
 const placeholderImage = require('../../../assets/placeholder-restaurant.png');

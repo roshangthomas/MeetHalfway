@@ -13,7 +13,7 @@ import {
     SPACING,
     TYPE_SCALE,
 } from '../../constants';
-import type { SearchProgressState, SearchStepRow, SearchStepStatus } from '../../utils/searchProgress';
+import type { SearchProgressState, SearchStepRow, SearchStepStatus } from '../../utils';
 import { StepStatusIcon } from './StepStatusIcon';
 
 /** After this long the card says the search is taking longer; Cancel stays available. */

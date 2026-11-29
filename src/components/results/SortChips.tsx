@@ -4,7 +4,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, MIN_TOUCH_TARGET, RESULTS_COPY, SPACING, TYPE_SCALE } from '../../constants';
 import type { SortOption } from '../../types';
-import { filtersChipLabel } from '../../utils/resultsView';
+import { filtersChipLabel } from '../../utils';
 
 /** Sort chips in display order. */
 export const RESULTS_SORT_OPTIONS = [

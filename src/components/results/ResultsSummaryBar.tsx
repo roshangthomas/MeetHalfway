@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, MIN_TOUCH_TARGET, RESULTS_COPY, SEARCH_COPY, SHADOWS, SPACING, TYPE_SCALE } from '../../constants';
 import type { PlaceCategory, TravelMode } from '../../types';
-import { modeAndCategoriesLine, participantsSummary } from '../../utils/searchCopy';
+import { modeAndCategoriesLine, participantsSummary } from '../../utils';
 import { participantColor } from '../map';
 
 const BAR_RADIUS = 18;

@@ -10,8 +10,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../constants';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
-import type { SearchStepStatus } from '../../utils/searchProgress';
+import { useReduceMotion } from '../../hooks';
+import type { SearchStepStatus } from '../../utils';
 
 const ICON_BOX = 22;
 const SPINNER_SIZE = 18;

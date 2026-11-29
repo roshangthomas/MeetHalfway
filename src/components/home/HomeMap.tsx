@@ -4,7 +4,7 @@ import MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, MAP_DELTAS, SEARCH_PROGRESS_COPY } from '../../constants';
 import type { Location, Participant } from '../../types';
-import { participantLabel } from '../../utils/searchCopy';
+import { participantLabel } from '../../utils';
 import { fitMapToCoordinates, MidpointMarker, ParticipantMarker, RoutePolylines } from '../map';
 
 /** What the search has found so far, drawn over the map while it runs (2b). */

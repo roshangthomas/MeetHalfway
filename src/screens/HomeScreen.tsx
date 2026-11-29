@@ -18,17 +18,19 @@ import { HomeSheet } from '../components/home/HomeSheet';
 import { TravelModeSheet } from '../components/home/TravelModeSheet';
 import { SearchProgressOverlay } from '../components/search/SearchProgressOverlay';
 import { COLORS, INFO_MESSAGES } from '../constants';
-import { useMeetingSearch } from '../hooks/useMeetingSearch';
-import { useParticipants } from '../hooks/useParticipants';
-import { useReduceMotion } from '../hooks/useReduceMotion';
-import { useSearchPreferences } from '../hooks/useSearchPreferences';
-import { useUserLocation } from '../hooks/useUserLocation';
+import { useMeetingSearch, useParticipants, useReduceMotion, useSearchPreferences, useUserLocation } from '../hooks';
 import type { SearchProgress } from '../services/meetingSearch';
 import type { RootStackParamList, TravelMode } from '../types';
-import { hapticLight, hapticMedium, hapticSelection } from '../utils/haptics';
-import { logger } from '../utils/logger';
-import { participantLabel, searchSubtitle } from '../utils/searchCopy';
-import { INITIAL_SEARCH_PROGRESS, searchProgressReducer } from '../utils/searchProgress';
+import {
+    hapticLight,
+    hapticMedium,
+    hapticSelection,
+    INITIAL_SEARCH_PROGRESS,
+    logger,
+    participantLabel,
+    searchProgressReducer,
+    searchSubtitle,
+} from '../utils';
 
 type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
 

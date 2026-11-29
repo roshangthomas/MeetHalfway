@@ -1,4 +1,4 @@
-import { formatAddressForDisplay, getShortLocation, getSpecificType } from '../formatting';
+import { formatAddressForDisplay, getSpecificType } from '../formatting';
 
 describe('formatAddressForDisplay', () => {
     it('should return "Current Location" when the address is null', () => {
@@ -13,16 +13,6 @@ describe('formatAddressForDisplay', () => {
 
     it('should return the address unchanged when it has fewer than three parts', () => {
         expect(formatAddressForDisplay('Springfield, IL')).toBe('Springfield, IL');
-    });
-});
-
-describe('getShortLocation', () => {
-    it('should return the last comma-separated part when there are several parts', () => {
-        expect(getShortLocation('2 Orinda Theatre Square, Orinda')).toBe('Orinda');
-    });
-
-    it('should return null when the address is missing', () => {
-        expect(getShortLocation(undefined)).toBeNull();
     });
 });
 

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, HOME_COPY, MIN_TOUCH_TARGET, SPACING, TRAVEL_MODE_CONFIG, TYPE_SCALE } from '../../constants';
 import type { PlaceCategory, TravelMode } from '../../types';
-import { categoriesLabel } from '../../utils/searchCopy';
+import { categoriesLabel } from '../../utils';
 
 const PILL_ICON_SIZE = 18;
 const CHEVRON_SIZE = 16;

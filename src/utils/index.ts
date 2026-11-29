@@ -1,5 +1,5 @@
 export { openLocationSettings, openDeviceLocationSettings } from './settings';
-export { formatAddressForDisplay, getShortLocation, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
+export { formatAddressForDisplay, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
 export { logger } from './logger';
 export {
     AppError,
@@ -26,6 +26,43 @@ export { generateSessionToken } from './sessionToken';
 export { buildPhotoUrl } from './photos';
 export { haversineDistance } from './geo';
 export { getFairnessLevel } from './fairness';
-export { sortRestaurants, filterRestaurants } from './sortRestaurants';
+export { sortRestaurants, filterRestaurants, type RestaurantFilters } from './sortRestaurants';
 export { decodePolyline } from './polyline';
 export { hapticLight, hapticMedium, hapticSuccess, hapticSelection } from './haptics';
+export {
+    categoriesLabel,
+    formatMinutes,
+    homeTitle,
+    modeAndCategoriesLine,
+    participantLabel,
+    participantsSummary,
+    searchSubtitle,
+} from './searchCopy';
+export {
+    computeSplit,
+    FAIR_GAP_MAX_MINUTES,
+    splitAccessibilityLabel,
+    splitMinuteLabels,
+    type SplitSegment,
+    type TravelSplit,
+} from './split';
+export {
+    INITIAL_SEARCH_PROGRESS,
+    SEARCH_PROGRESS_FILL,
+    searchProgressReducer,
+    type SearchProgressEvent,
+    type SearchProgressState,
+    type SearchStepKey,
+    type SearchStepRow,
+    type SearchStepStatus,
+} from './searchProgress';
+export {
+    countActiveFilters,
+    DEFAULT_RESULT_FILTERS,
+    filtersChipLabel,
+    placesCountTitle,
+    restaurantMeta,
+    resultRowAccessibilityLabel,
+    saveButtonLabel,
+    type RestaurantMeta,
+} from './resultsView';

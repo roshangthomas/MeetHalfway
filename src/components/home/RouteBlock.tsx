@@ -2,9 +2,9 @@ import React, { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BORDER_RADIUS, COLORS, HOME_COPY, MIN_TOUCH_TARGET, SEARCH_COPY, SPACING, TYPE_SCALE } from '../../constants';
-import type { ParticipantEntry } from '../../hooks/useParticipants';
+import type { ParticipantEntry } from '../../hooks';
 import type { Location } from '../../types';
-import { participantLabel } from '../../utils/searchCopy';
+import { participantLabel } from '../../utils';
 import { LocationInput } from '../LocationInput';
 import { participantColor } from '../map';
 

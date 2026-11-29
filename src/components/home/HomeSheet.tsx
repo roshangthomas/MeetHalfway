@@ -3,10 +3,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, HOME_COPY, MIN_TOUCH_TARGET, SHADOWS, SHEET_RADIUS, SPACING, TYPE_SCALE } from '../../constants';
-import type { UseParticipantsResult } from '../../hooks/useParticipants';
-import type { UserLocationStatus } from '../../hooks/useUserLocation';
+import type { UseParticipantsResult, UserLocationStatus } from '../../hooks';
 import type { Location, PlaceCategory, TravelMode } from '../../types';
-import { homeTitle } from '../../utils/searchCopy';
+import { homeTitle } from '../../utils';
 import { FindButton } from './FindButton';
 import { DetectingLocation, LocationUnavailable } from './LocationStatus';
 import { PrecisionBanner } from './PrecisionBanner';
