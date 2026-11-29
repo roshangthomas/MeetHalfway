@@ -36,3 +36,29 @@ build/
 .git/
 .gitignore
 
+
+# Dependencies and generated native projects. EAS installs dependencies itself, and
+# android/ and ios/ must be regenerated from app.json/app.config.ts on every build
+# (Continuous Native Generation); uploading a local copy would skip prebuild.
+node_modules/
+/android
+/ios
+.expo/
+
+# Secrets: never upload. Set EXPO_PUBLIC_GOOGLE_MAPS_API_KEY (and optionally
+# GOOGLE_MAPS_ANDROID_API_KEY) as EAS environment variables instead of using .env.
+.env
+.env.*
+!.env.example
+playstore.json
+*.keystore
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+keystore.properties
+
+# Agent tooling
+.claude/
+.codex/

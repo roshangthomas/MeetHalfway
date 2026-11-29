@@ -19,7 +19,7 @@ Work out what to review from the argument:
 | None (default) | `git fetch origin`, then `git diff origin/main...HEAD` | `git log --oneline origin/main..HEAD` |
 | `uncommitted` (only when explicitly asked) | `git diff HEAD`, plus `git status --short` for untracked files | none |
 
-- On this machine `gh` is a shell function wrapped by a 1Password plugin that fails. Call `/opt/homebrew/bin/gh` (or `command gh`) instead.
+- If `gh` is wrapped by a shell function or plugin that fails, call the binary directly (`command gh`, or its full path from `whence -p gh`).
 - If a PR's base branch is not `main`, diff against that base.
 - Don't switch branches or stash to get at the code. To read a PR's files at its head, run `git fetch origin pull/<n>/head` and then `git show FETCH_HEAD:<path>`.
 - If the diff is empty, say so in one sentence and stop.
