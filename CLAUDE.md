@@ -76,7 +76,7 @@ Always use constants from `src/constants/`:
 - Use centralized error messages from `src/constants/messages.ts` — never hardcode error strings
 - Wrap async operations in try-catch blocks
 - Use `ErrorBoundary` for component-level error catching
-- Handle API errors using `handleAxiosError` from `src/utils/errors.ts`
+- API failures surface as `AppError` (mapped in `src/api/apiErrors.ts`); show them with `toUserMessage` from `src/utils/errors.ts`
 - Provide user-friendly error messages — technical errors should be logged, not displayed
 - Implement graceful degradation — always provide fallbacks (e.g., geometric midpoint if API fails)
 
@@ -94,7 +94,7 @@ Always use constants from `src/constants/`:
 - Use `React.memo` for components that receive stable props
 - Use `useMemo` for expensive calculations
 - Use `useCallback` for functions passed as props to memoized components
-- For lists: Use `FlatList` with `keyExtractor`, `getItemLayout` (if fixed height), `windowSize={10}`, `removeClippedSubviews={true}`
+- For lists: Use `FlatList` (or `BottomSheetFlatList` inside sheets) with `keyExtractor`; add `getItemLayout` only for fixed-height rows
 - Lazy load images with `expo-image` and `cachePolicy: "disk"`
 - Avoid inline object/array creation in render (creates new references)
 - Debounce user input with `useDebounce` hook
