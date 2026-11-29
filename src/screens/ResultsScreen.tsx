@@ -5,12 +5,12 @@ import BottomSheet, { BottomSheetFlatList, type BottomSheetFlatListMethods } fro
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FilterModal } from '../components/FilterModal';
-import { useAppScrolledList } from '../components/results/appScrollHandlers';
 import { ResultRow } from '../components/results/ResultRow';
 import { ResultsMap } from '../components/results/ResultsMap';
 import { ResultsSheetHandle } from '../components/results/ResultsSheetHandle';
 import { ResultsSummaryBar } from '../components/results/ResultsSummaryBar';
 import { SortChips } from '../components/results/SortChips';
+import { usePinnedResult } from '../components/results/usePinnedResult';
 import { useResultSelection } from '../components/results/useResultSelection';
 import {
     RESULTS_DEFAULT_SHEET_FRACTION,
@@ -49,8 +49,6 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
     const [filters, setFilters] = useState<RestaurantFilters>(DEFAULT_RESULT_FILTERS);
     const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
     const { savedIds, toggleSaved } = useSavedPlaces();
-    // The sheet pins its list below the top snap point; this lets our own scrolls stick there.
-    const { scrollEventsHandlersHook, scrollToRow, scrollToTop } = useAppScrolledList(listRef);
 
     // The map runs edge to edge under the floating summary bar instead of a stack header.
     useLayoutEffect(() => {
@@ -64,6 +62,10 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
     const visibleIds = useMemo(() => visibleRestaurants.map(keyExtractor), [visibleRestaurants]);
     const { selectedId, selectFromPin, onListDragStart, onViewableItemsChanged, resetSelection } =
         useResultSelection(visibleIds);
+    const pinned = usePinnedResult({ listRef, visibleIds, selectedId, windowHeight });
+    const { showRow, showTopOfList: showTopOfPinnedList, clearPin, onRowHeightChange } = pinned;
+    const pinnedIndex = pinned.pinnedId === null ? -1 : visibleIds.indexOf(pinned.pinnedId);
+    const pinnedRestaurant = pinnedIndex >= 0 ? visibleRestaurants[pinnedIndex] : null;
     const activeFilterCount = countActiveFilters(filters);
 
     const summaryBarPosition = useMemo(() => ({ top: insets.top + SUMMARY_BAR_TOP_GAP }), [insets.top]);
@@ -79,8 +81,8 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
 
     const showTopOfList = useCallback(() => {
         resetSelection();
-        scrollToTop();
-    }, [resetSelection, scrollToTop]);
+        showTopOfPinnedList();
+    }, [resetSelection, showTopOfPinnedList]);
 
     const handleSortChange = useCallback(
         (option: SortOption) => {
@@ -111,13 +113,15 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
         (id: string) => {
             hapticSelection();
             selectFromPin(id);
-            const index = visibleIds.indexOf(id);
-            if (index >= 0) {
-                scrollToRow(index);
-            }
+            showRow(id);
         },
-        [selectFromPin, visibleIds, scrollToRow],
+        [selectFromPin, showRow],
     );
+
+    const handleListDragStart = useCallback(() => {
+        clearPin();
+        onListDragStart();
+    }, [clearPin, onListDragStart]);
 
     // Rows have no fixed height (text scales), so far rows may not be measured yet.
     const handleScrollToIndexFailed = useCallback(
@@ -151,14 +155,15 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
                 isSaved={savedIds.has(item.id)}
                 onPress={handleRowPress}
                 onToggleSaved={handleToggleSaved}
+                onHeightChange={onRowHeightChange}
             />
         ),
-        [selectedId, savedIds, handleRowPress, handleToggleSaved],
+        [selectedId, savedIds, handleRowPress, handleToggleSaved, onRowHeightChange],
     );
 
     return (
         <ErrorBoundary>
-            <View style={styles.container}>
+            <View testID="results-screen" style={styles.container} onLayout={pinned.onScreenLayout}>
                 <ResultsMap
                     participants={participants}
                     restaurants={visibleRestaurants}
@@ -183,29 +188,47 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
                     handleComponent={ResultsSheetHandle}
                     backgroundStyle={styles.sheetBackground}
                     style={styles.sheet}
+                    onChange={pinned.onSheetChange}
                     // The default makes the whole sheet one accessibility element, hiding the rows.
                     accessible={false}
                 >
-                    <Text style={styles.title} accessibilityRole="header">
-                        {placesCountTitle(visibleRestaurants.length)}
-                    </Text>
-                    <SortChips
-                        sortOption={sortOption}
-                        onSortChange={handleSortChange}
-                        activeFilterCount={activeFilterCount}
-                        onOpenFilters={handleOpenFilters}
-                    />
-                    <View style={styles.divider} />
+                    <View testID="results-sheet-header" onLayout={pinned.onHeaderLayout}>
+                        <Text style={styles.title} accessibilityRole="header">
+                            {placesCountTitle(visibleRestaurants.length)}
+                        </Text>
+                        <SortChips
+                            sortOption={sortOption}
+                            onSortChange={handleSortChange}
+                            activeFilterCount={activeFilterCount}
+                            onOpenFilters={handleOpenFilters}
+                        />
+                        <View style={styles.divider} />
+                    </View>
+                    {pinnedRestaurant && (
+                        <View testID="pinned-result">
+                            <ResultRow
+                                restaurant={pinnedRestaurant}
+                                rank={pinnedIndex + 1}
+                                isSelected
+                                isSaved={savedIds.has(pinnedRestaurant.id)}
+                                onPress={handleRowPress}
+                                onToggleSaved={handleToggleSaved}
+                                accessibilityLabelPrefix={RESULTS_COPY.SELECTED_PLACE}
+                            />
+                        </View>
+                    )}
                     <BottomSheetFlatList
                         ref={listRef}
-                        scrollEventsHandlersHook={scrollEventsHandlersHook}
+                        testID="results-list"
                         data={visibleRestaurants}
                         keyExtractor={keyExtractor}
                         renderItem={renderItem}
                         extraData={listExtraData}
                         onViewableItemsChanged={onViewableItemsChanged}
                         viewabilityConfig={VIEWABILITY_CONFIG}
-                        onScrollBeginDrag={onListDragStart}
+                        onScrollBeginDrag={handleListDragStart}
+                        onScrollEndDrag={pinned.onListScrollEnd}
+                        onMomentumScrollEnd={pinned.onListScrollEnd}
                         onScrollToIndexFailed={handleScrollToIndexFailed}
                         windowSize={LIST_WINDOW_SIZE}
                         removeClippedSubviews

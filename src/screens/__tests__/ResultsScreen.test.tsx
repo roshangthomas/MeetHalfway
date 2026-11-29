@@ -1,15 +1,33 @@
 import React from 'react';
-import { FlatList, Text } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
-import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { Participant, ParticipantTravel, Restaurant, RootStackParamList } from '../../types';
-import { SavedPlacesProvider } from '../../providers/SavedPlacesProvider';
-import { ResultsScreen } from '../ResultsScreen';
+import { fireEvent, screen } from '@testing-library/react-native';
+import type { Restaurant } from '../../types';
+import {
+    leg,
+    navigationRef,
+    PARTICIPANTS,
+    pinFor,
+    place,
+    renderResults as renderResultsWith,
+    rowFor,
+} from '../../test-utils/resultsScreen';
 
 jest.mock('@expo/vector-icons', () => jest.requireActual('../../test-utils/vectorIcons'));
+
+// The library's sheet mock, except the sheet is a host view so tests can fire its
+// onChange (the sheet settling on a snap point).
+jest.mock('@gorhom/bottom-sheet', () => {
+    const sheetMock = jest.requireActual('@gorhom/bottom-sheet/mock');
+    const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
+    return {
+        ...sheetMock,
+        __esModule: true,
+        default: ({ children, onChange }: { children: React.ReactNode; onChange?: (index: number) => void }) => (
+            <MockView testID="results-sheet" {...{ onChange }}>
+                {children}
+            </MockView>
+        ),
+    };
+});
 
 // The real FilterModal is sliders in a Modal; its own tests cover it. Here it only
 // needs to hand filters back to the screen.
@@ -25,87 +43,15 @@ jest.mock('../../components/FilterModal', () => {
     };
 });
 
-const leg = (minutes: number | null): ParticipantTravel => ({
-    minutes,
-    durationText: null,
-    distanceMeters: null,
-    distanceText: null,
-});
-
-const place = (id: string, name: string, overrides: Partial<Restaurant>): Restaurant => ({
-    id,
-    name,
-    latitude: 37.78,
-    longitude: -122.34,
-    address: null,
-    rating: 4,
-    totalRatings: 100,
-    priceLevel: 2,
-    types: ['restaurant'],
-    photoUrls: [],
-    isOpenNow: true,
-    travel: [leg(14), leg(16)],
-    maxTimeDifference: 2,
-    averageTravelTime: 15,
-    score: 1,
-    ...overrides,
-});
-
 const RESTAURANTS: Restaurant[] = [
     place('alpha', 'Alpha', { score: 3, rating: 4.0, maxTimeDifference: 10, travel: [leg(10), leg(20)] }),
     place('bravo', 'Bravo', { score: 2, rating: 4.8, maxTimeDifference: 1, travel: [leg(15), leg(16)] }),
     place('charlie', 'Charlie', { score: 1, rating: 3.9, maxTimeDifference: 5, travel: [leg(12), leg(17)] }),
 ];
 
-const PARTICIPANTS: Participant[] = [
-    { name: 'You', address: '2145 Mission St', location: { latitude: 37.76, longitude: -122.42 } },
-    { name: 'Them', address: 'Lake Merritt', location: { latitude: 37.8, longitude: -122.26 } },
-];
-
-const SAFE_AREA_METRICS = {
-    frame: { x: 0, y: 0, width: 402, height: 874 },
-    insets: { top: 59, left: 0, right: 0, bottom: 34 },
-};
-
-const Stack = createNativeStackNavigator<RootStackParamList>();
-
-const HomeStub = () => <Text>Home screen</Text>;
-const DetailStub = ({ route }: NativeStackScreenProps<RootStackParamList, 'RestaurantDetail'>) => (
-    <Text>{`Detail for ${route.params.restaurant.name}`}</Text>
-);
-
-const navigationRef = createNavigationContainerRef<RootStackParamList>();
-
-const renderResults = async () => {
-    await render(
-        <GestureHandlerRootView>
-            <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
-                <SavedPlacesProvider>
-                    <NavigationContainer ref={navigationRef}>
-                        <Stack.Navigator initialRouteName="Home">
-                            <Stack.Screen name="Home" component={HomeStub} />
-                            <Stack.Screen name="Results" component={ResultsScreen} />
-                            <Stack.Screen name="RestaurantDetail" component={DetailStub} />
-                        </Stack.Navigator>
-                    </NavigationContainer>
-                </SavedPlacesProvider>
-            </SafeAreaProvider>
-        </GestureHandlerRootView>,
-    );
-    await act(async () =>
-        navigationRef.navigate('Results', {
-            restaurants: RESTAURANTS,
-            participants: PARTICIPANTS,
-            searchCenter: { latitude: 37.78, longitude: -122.34 },
-            travelMode: 'driving',
-            categories: ['restaurant', 'bar'],
-        }),
-    );
-};
+const renderResults = () => renderResultsWith(RESTAURANTS);
 
 const rowNames = () => screen.getAllByText(/^(Alpha|Bravo|Charlie)$/).map((element) => element.props.children);
-const rowFor = (name: string) => screen.getByLabelText(new RegExp(`^\\d+\\. ${name}\\. `));
-const pinFor = (rank: number, name: string) => screen.getByLabelText(`${rank}. ${name}`);
 
 describe('ResultsScreen', () => {
     afterEach(() => {
@@ -157,24 +103,6 @@ describe('ResultsScreen', () => {
         expect(rowFor('Alpha').props.accessibilityState).toEqual({ selected: false });
         expect(pinFor(3, 'Charlie').props.accessibilityState).toEqual({ selected: true });
         expect(pinFor(1, 'Alpha').props.accessibilityState).toEqual({ selected: false });
-    });
-
-    it('should scroll the list to the row of a tapped pin', async () => {
-        const scrollToIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
-        await renderResults();
-
-        await fireEvent.press(pinFor(3, 'Charlie'));
-
-        await waitFor(() => expect(scrollToIndex).toHaveBeenCalledWith({ index: 2, animated: true, viewPosition: 0 }));
-    });
-
-    it('should scroll the list back to the top when the sort changes', async () => {
-        const scrollToOffset = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
-        await renderResults();
-
-        await fireEvent.press(screen.getByRole('button', { name: 'Fairest' }));
-
-        await waitFor(() => expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false }));
     });
 
     it('should toggle the saved state when a heart is pressed', async () => {

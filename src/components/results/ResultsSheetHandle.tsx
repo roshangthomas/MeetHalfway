@@ -1,13 +1,10 @@
 import React, { useCallback } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { useBottomSheet } from '@gorhom/bottom-sheet';
-import { COLORS, RESULTS_COPY, SPACING } from '../../constants';
-import { RESULTS_SNAP_POINTS } from './resultsSheet';
+import { COLORS, RESULTS_COPY } from '../../constants';
+import { RESULTS_SHEET_HANDLE, RESULTS_TOP_SNAP_INDEX } from './resultsSheet';
 
-const GRABBER_WIDTH = 36;
-const GRABBER_HEIGHT = 5;
-const GRABBER_RADIUS = 3;
-const LAST_SNAP_INDEX = RESULTS_SNAP_POINTS.length - 1;
+const LAST_SNAP_INDEX = RESULTS_TOP_SNAP_INDEX;
 const ACCESSIBILITY_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
 
 /**
@@ -47,13 +44,13 @@ export const ResultsSheetHandle = React.memo(function ResultsSheetHandle() {
 const styles = StyleSheet.create({
     handle: {
         alignItems: 'center',
-        paddingTop: SPACING.SMALL + SPACING.XS / 2,
-        paddingBottom: SPACING.XS,
+        paddingTop: RESULTS_SHEET_HANDLE.PADDING_TOP,
+        paddingBottom: RESULTS_SHEET_HANDLE.PADDING_BOTTOM,
     },
     grabber: {
-        width: GRABBER_WIDTH,
-        height: GRABBER_HEIGHT,
-        borderRadius: GRABBER_RADIUS,
+        width: RESULTS_SHEET_HANDLE.GRABBER_WIDTH,
+        height: RESULTS_SHEET_HANDLE.GRABBER_HEIGHT,
+        borderRadius: RESULTS_SHEET_HANDLE.GRABBER_RADIUS,
         backgroundColor: COLORS.GRAY_LIGHT,
     },
 });

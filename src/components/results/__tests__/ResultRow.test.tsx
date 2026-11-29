@@ -133,6 +133,23 @@ describe('ResultRow', () => {
         expect(styleOf(screen.getByText('1')).color).toBe(COLORS.TEXT);
     });
 
+    it('should announce a prefix before the row label when given one', async () => {
+        await renderRow({ accessibilityLabelPrefix: 'Selected place' });
+
+        expect(screen.getByLabelText(`Selected place. ${ROW_LABEL}`)).toBeTruthy();
+    });
+
+    it('should report its laid-out height with its id', async () => {
+        const onHeightChange = jest.fn();
+        await renderRow({ onHeightChange });
+
+        await fireEvent(screen.getByTestId('result-row'), 'layout', {
+            nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 112 } },
+        });
+
+        expect(onHeightChange).toHaveBeenCalledWith('craft-bar', 112);
+    });
+
     it('should hide the star when the rating is unknown', async () => {
         await renderRow({ restaurant: { ...CRAFT_BAR, rating: null } });
 
