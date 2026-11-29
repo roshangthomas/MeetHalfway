@@ -1,28 +1,45 @@
 # MeetHalfway - Claude Code Guidelines
 
 ## Project Overview
-React Native + Expo (SDK 52) app that finds fair meeting places between two people based on equal travel time. TypeScript strict mode.
+React Native + Expo (SDK 58: React Native 0.88, new architecture, React 19) app that finds fair meeting places for up to 4 people based on equal travel time. TypeScript strict mode. Native projects are generated (Continuous Native Generation): `android/` and `ios/` are gitignored; native config lives in `app.json` + `app.config.ts`.
 
 ## Commands
+- `npm run verify` — Typecheck + lint + tests (run before every push; CI runs it on every PR)
+- `npm run typecheck` / `npm run lint` / `npm test` — Individually
 - `npx expo start --clear` — Start dev server
-- `npx tsc --noEmit` — Type-check (run after changes)
+- `npx expo run:ios` / `npx expo run:android` — Build and run a development build
+
+## Environment
+- `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env` (see `.env.example`), read only via `src/config/env.ts`
+- `GOOGLE_MAPS_ANDROID_API_KEY` (optional) for the Android Maps SDK, read in `app.config.ts`
+- Google APIs used: Places API (New), Geocoding, Directions, Distance Matrix, Maps SDK for Android
 
 ## Architecture
 
 ```
 src/
-  api/client.ts        — Cached Axios client for Google Maps API
-  components/          — Reusable UI components (React.memo)
-  constants/           — Design tokens (colors, spacing, shadows, messages, map)
-  hooks/               — Custom hooks (useDebounce, useSavedPlaces)
-  providers/           — Context providers
-  screens/             — Screen components (Home, Results, RestaurantDetail, etc.)
-  services/            — Business logic (location, places, distanceMatrix)
-  styles/              — StyleSheet definitions
-  types.ts             — Core types (Restaurant, Location, TravelMode)
-  types/api.ts         — API response types
+  api/                 — Google API clients (client.ts), TTL LRU cache (cache.ts), error mapping (apiErrors.ts)
+  components/          — Shared UI (React.memo); feature folders: home/, results/, map/, search/, detail/, location/
+  config/env.ts        — Environment variables
+  constants/           — Design tokens (colors incl. WCAG AA text colours, spacing, shadows), copy, messages, map
+  hooks/               — useUserLocation, useParticipants, useMeetingSearch, useSearchPreferences, usePlaceDetails, …
+  navigation/          — navigationRef (used by ErrorBoundary)
+  providers/           — QueryProvider (React Query), SavedPlacesProvider
+  screens/             — Home (map + search sheet + progress overlay), Results (map + bottom sheet), RestaurantDetail, ChangeLocation, LocationPermission, NoResults
+  services/            — meetingSearch (search pipeline), midpoint, placesSearch, placeDetails, autocomplete, geocoding, distanceMatrix, scoring, location
+  styles/              — StyleSheet files for screens that keep separate styles
+  test-utils/          — Shared Jest helpers (vector-icons double, contrast, screen fixtures)
+  types.ts             — Core types (Restaurant, ParticipantTravel, Location, TravelMode, RootStackParamList)
+  types/api.ts         — Google API response types and type guards
   utils/               — Utility functions (re-exported from utils/index.ts)
 ```
+
+## Gotchas
+- React Navigation 7: `navigate` no longer returns to an existing screen; use `navigation.popTo('Home', params)`.
+- Unknown travel times are `null`, never sentinel numbers. User-facing errors go through `toUserMessage` (`src/utils/errors.ts`).
+- Tests: RNTL 14 `render`/`renderHook` are async (`await render(...)`). `@expo/vector-icons` can't load under Jest; mock it with `src/test-utils/vectorIcons`.
+- Bottom-sheet modal content renders in a portal outside navigation/query/saved-places contexts; pass data and callbacks as props.
+- Every PR gets the `/review-bugbot` review before merging; only meaningful High/Medium findings block.
 
 ## Code Rules
 
