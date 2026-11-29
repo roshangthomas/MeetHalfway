@@ -81,6 +81,9 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
                     pagingEnabled
                     showsHorizontalScrollIndicator={false}
                     onMomentumScrollEnd={handleScroll}
+                    // Load photos as the user pages instead of every photo of every card on mount.
+                    initialNumToRender={1}
+                    windowSize={2}
                     keyExtractor={(_, i) => i.toString()}
                     renderItem={({ item }) => (
                         <Image

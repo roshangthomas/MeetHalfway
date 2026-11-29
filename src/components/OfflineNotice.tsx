@@ -1,17 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { FontAwesome } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, SPACING } from '../constants';
+import { COLORS, ERROR_MESSAGES, FONT_SIZES, SPACING } from '../constants';
+
+const OFFLINE_ANNOUNCEMENT = `${ERROR_MESSAGES.OFFLINE_TITLE}. ${ERROR_MESSAGES.OFFLINE_BODY}`;
 
 export const OfflineNotice: React.FC = () => {
     const [isConnected, setIsConnected] = useState<boolean>(true);
+    const wasConnectedRef = useRef(true);
     const insets = useSafeAreaInsets();
 
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener((state: NetInfoState) => {
-            setIsConnected(state.isConnected ?? true);
+            const connected = state.isConnected ?? true;
+            // The live region below only reaches TalkBack; VoiceOver needs an explicit announcement.
+            if (wasConnectedRef.current && !connected) {
+                AccessibilityInfo.announceForAccessibility(OFFLINE_ANNOUNCEMENT);
+            }
+            wasConnectedRef.current = connected;
+            setIsConnected(connected);
         });
 
         return () => unsubscribe();
@@ -22,11 +31,16 @@ export const OfflineNotice: React.FC = () => {
     }
 
     return (
-        <View style={[styles.container, { paddingTop: insets.top + SPACING.SMALL }]}>
+        <View
+            style={[styles.container, { paddingTop: insets.top + SPACING.SMALL }]}
+            accessible
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+        >
             <FontAwesome name="wifi" size={16} color={COLORS.WHITE} />
             <View style={styles.textContainer}>
-                <Text style={styles.title}>No Internet Connection</Text>
-                <Text style={styles.subtitle}>Please check your WiFi or cellular connection</Text>
+                <Text style={styles.title}>{ERROR_MESSAGES.OFFLINE_TITLE}</Text>
+                <Text style={styles.subtitle}>{ERROR_MESSAGES.OFFLINE_BODY}</Text>
             </View>
         </View>
     );

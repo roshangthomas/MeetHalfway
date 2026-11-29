@@ -1,7 +1,8 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { COLORS, SPACING } from '../constants';
+import { ACTION_LABELS, BORDER_RADIUS, COLORS, ERROR_MESSAGES, FONT_SIZES, SPACING } from '../constants';
 import { logger } from '../utils/logger';
+import { resetToHome } from '../navigation/navigationRef';
 
 interface Props {
     children: ReactNode;
@@ -9,48 +10,64 @@ interface Props {
 
 interface State {
     hasError: boolean;
-    error: Error | null;
 }
 
+/**
+ * Catches render errors below it and shows a generic message (details go to the log only).
+ * "Try Again" re-renders the children; "Go to Home" replaces the stack with a fresh Home so a
+ * screen that keeps failing can be left.
+ */
 export class ErrorBoundary extends Component<Props, State> {
     public state: State = {
         hasError: false,
-        error: null,
     };
 
-    public static getDerivedStateFromError(error: Error): State {
-        return { hasError: true, error };
+    public static getDerivedStateFromError(): State {
+        return { hasError: true };
     }
 
     public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-        logger.error('Uncaught error:', error, errorInfo);
+        logger.error('Uncaught error:', error, errorInfo.componentStack);
     }
 
     public resetError = () => {
-        this.setState({ hasError: false, error: null });
+        this.setState({ hasError: false });
+    };
+
+    public goHome = () => {
+        resetToHome();
+        this.setState({ hasError: false });
     };
 
     public render() {
-        if (this.state.hasError) {
-            return (
-                <View style={styles.container}>
-                    <Text style={styles.errorTitle}>Something went wrong</Text>
-                    <Text style={styles.errorText}>
-                        {this.state.error?.message || 'An unexpected error occurred'}
-                    </Text>
-                    <TouchableOpacity
-                        style={styles.retryButton}
-                        onPress={this.resetError}
-                        accessibilityLabel="Try again"
-                        accessibilityRole="button"
-                    >
-                        <Text style={styles.retryButtonText}>Try Again</Text>
-                    </TouchableOpacity>
-                </View>
-            );
+        if (!this.state.hasError) {
+            return this.props.children;
         }
 
-        return this.props.children;
+        return (
+            <View style={styles.container}>
+                <Text style={styles.errorTitle} accessibilityRole="header">
+                    {ERROR_MESSAGES.UNEXPECTED_ERROR_TITLE}
+                </Text>
+                <Text style={styles.errorText}>{ERROR_MESSAGES.UNEXPECTED_ERROR_BODY}</Text>
+                <TouchableOpacity
+                    style={styles.retryButton}
+                    onPress={this.resetError}
+                    accessibilityLabel={ACTION_LABELS.TRY_AGAIN}
+                    accessibilityRole="button"
+                >
+                    <Text style={styles.retryButtonText}>{ACTION_LABELS.TRY_AGAIN}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={styles.homeButton}
+                    onPress={this.goHome}
+                    accessibilityLabel={ACTION_LABELS.GO_HOME}
+                    accessibilityRole="button"
+                >
+                    <Text style={styles.homeButtonText}>{ACTION_LABELS.GO_HOME}</Text>
+                </TouchableOpacity>
+            </View>
+        );
     }
 }
 
@@ -63,26 +80,43 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.BACKGROUND,
     },
     errorTitle: {
-        fontSize: 20,
+        fontSize: FONT_SIZES.XL,
         fontWeight: '600',
         color: COLORS.TEXT,
-        marginBottom: 8,
+        marginBottom: SPACING.SMALL,
     },
     errorText: {
         color: COLORS.TEXT_SECONDARY,
         textAlign: 'center',
-        marginBottom: 24,
-        fontSize: 16,
+        marginBottom: SPACING.XL,
+        fontSize: FONT_SIZES.LARGE,
     },
     retryButton: {
-        backgroundColor: COLORS.PRIMARY,
-        paddingHorizontal: 24,
-        paddingVertical: 12,
-        borderRadius: 8,
+        backgroundColor: COLORS.PRIMARY_STRONG,
+        paddingHorizontal: SPACING.XL,
+        paddingVertical: SPACING.MEDIUM,
+        borderRadius: BORDER_RADIUS.MEDIUM,
+        alignSelf: 'stretch',
+        alignItems: 'center',
     },
     retryButtonText: {
         color: COLORS.SURFACE,
-        fontSize: 16,
+        fontSize: FONT_SIZES.LARGE,
+        fontWeight: '600',
+    },
+    homeButton: {
+        marginTop: SPACING.MEDIUM,
+        paddingHorizontal: SPACING.XL,
+        paddingVertical: SPACING.MEDIUM,
+        borderRadius: BORDER_RADIUS.MEDIUM,
+        borderWidth: 1,
+        borderColor: COLORS.PRIMARY_TEXT,
+        alignSelf: 'stretch',
+        alignItems: 'center',
+    },
+    homeButtonText: {
+        color: COLORS.PRIMARY_TEXT,
+        fontSize: FONT_SIZES.LARGE,
         fontWeight: '600',
     },
 });

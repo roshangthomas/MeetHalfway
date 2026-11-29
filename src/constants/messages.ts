@@ -19,23 +19,72 @@ export const ERROR_MESSAGES = {
     UNKNOWN_ERROR: 'Something went wrong. Please try again.',
     DIRECTIONS_FAILED: 'Failed to calculate directions. Please try a different location or travel mode.',
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
-    LOCATION_TIMEOUT: 'Location request timed out. Using last known location.',
+    LOCATION_TIMEOUT: 'Finding your location took too long. Try again or enter your location manually.',
+    ENTER_YOUR_LOCATION: 'Please enter your location.',
+    OFFLINE_TITLE: 'No Internet Connection',
+    OFFLINE_BODY: 'Please check your WiFi or cellular connection',
+    UNEXPECTED_ERROR_TITLE: 'Something went wrong',
+    UNEXPECTED_ERROR_BODY: 'The app hit an unexpected problem. Try again, or go back to Home.',
+    ACTION_UNAVAILABLE_TITLE: "Can't Do That Right Now",
+    PHONE_CALL_FAILED: "This device couldn't start a phone call.",
+    OPEN_MAPS_FAILED: "This device couldn't open a maps app.",
+    DIRECTIONS_START_UNKNOWN: 'Your starting location is unknown, so directions can\'t be opened. Set your location on the Home screen and search again.',
 } as const;
 
 export const INFO_MESSAGES = {
     DETECTING_LOCATION: 'Detecting location...',
     GETTING_LOCATION: 'Getting your location...',
     LOADING_DETAILS: 'Loading details...',
+    PRECISE_LOCATION_TITLE: 'Precise Location Needed',
+    PRECISE_LOCATION_BODY: 'For better accuracy, please enable precise location in your device settings.',
+    /** Shown for (and passed back from ChangeLocation as) the device's own location. */
+    CURRENT_LOCATION: 'Current Location',
     HOURS_NOT_AVAILABLE: 'Hours not available',
     /** Shown in place of a travel time or distance the APIs could not provide. */
     UNKNOWN_VALUE: '—',
     TRAVEL_TIME_UNKNOWN: 'travel time unknown',
+    SEARCH_IN_PROGRESS: 'Sit tight, finding some recs',
+    SEARCH_TAKING_LONGER: 'Taking longer than expected...',
 } as const;
 
 export const FAIRNESS_LABELS = {
     'very-fair': 'Very Fair',
     fair: 'Somewhat Fair',
     uneven: 'Uneven',
+} as const;
+
+/** Labels for buttons and other actions. */
+export const ACTION_LABELS = {
+    CANCEL: 'Cancel',
+    OPEN_SETTINGS: 'Open Settings',
+    TRY_AGAIN: 'Try Again',
+    ENTER_LOCATION_MANUALLY: 'Enter Location Manually',
+    GO_HOME: 'Go to Home',
+    RETURN_TO_SEARCH: 'Return to Search',
+} as const;
+
+export const NO_RESULTS_COPY = {
+    TITLE: 'No Results Found',
+    ERROR_TITLE: "Couldn't Complete the Search",
+    SUGGESTION: 'Please try:',
+    TIPS: [
+        'Selecting different venue categories',
+        'Changing your travel mode',
+        'Searching with different locations',
+    ],
+    TRY_AGAIN_HINT: 'Returns to your search with the same people and settings',
+} as const;
+
+/** Screen-reader labels for controls that have no visible text of their own. */
+export const ACCESSIBILITY_LABELS = {
+    MIN_RATING_SLIDER: 'Minimum rating',
+    MAX_PRICE_SLIDER: 'Maximum price level',
+    CANCEL_SEARCH: 'Cancel search',
+} as const;
+
+export const ACCESSIBILITY_HINTS = {
+    RETRY_LOCATION: 'Tries to detect your location again',
+    ENTER_LOCATION_MANUALLY: 'Opens a screen where you can type your starting address',
 } as const;
 
 export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;

@@ -7,12 +7,12 @@ import type { MeetingSearchInput, MeetingSearchResult } from '../../services/mee
 import type { RootStackParamList } from '../../types';
 
 // Only handleSearch is under test: the search hook is replaced so each search's outcome is
-// chosen here, and the location/participant UI is reduced to what drives a search.
+// chosen here, the user's location comes from a stubbed useUserLocation, and the participant
+// UI is reduced to what drives a search (useParticipants itself is real).
 
 const mockSearch = jest.fn<Promise<MeetingSearchResult | null>, [MeetingSearchInput]>();
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }), { virtual: true });
-jest.mock('expo-location', () => ({ hasServicesEnabledAsync: jest.fn(() => Promise.resolve(true)) }));
 jest.mock('../../utils/haptics', () => ({
     hapticLight: jest.fn(),
     hapticMedium: jest.fn(),
@@ -47,19 +47,17 @@ jest.mock('../../components/LocationInput', () => {
     ),
     };
 });
-jest.mock('../../hooks/useLocationPermission', () => ({
-    useLocationPermission: () => ({
+jest.mock('../../hooks/useUserLocation', () => ({
+    useUserLocation: () => ({
+        status: 'ready',
+        location: { latitude: 37.8, longitude: -122.27 },
+        address: 'Oakland, CA',
+        error: null,
         permissionStatus: 'granted',
-        setPermissionStatus: jest.fn(),
-        checkPermission: jest.fn(),
-        promptForPreciseLocation: jest.fn(),
+        retry: jest.fn(),
+        setUserLocation: jest.fn(),
+        requestPreciseLocation: jest.fn(),
     }),
-}));
-jest.mock('../../services/location', () => ({
-    getCurrentLocation: jest.fn(),
-    getLastKnownLocation: jest.fn(),
-    getLocationFromCache: jest.fn(),
-    saveLocationToCache: jest.fn(),
 }));
 jest.mock('../../hooks/useMeetingSearch', () => ({
     useMeetingSearch: () => ({ isSearching: false, search: mockSearch, cancel: jest.fn() }),

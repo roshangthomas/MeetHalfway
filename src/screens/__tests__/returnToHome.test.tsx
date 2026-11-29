@@ -28,6 +28,7 @@ jest.mock('../../components/LocationInput', () => {
     };
 });
 jest.mock('../../hooks/useLocationPermission', () => ({
+    areLocationServicesEnabled: jest.fn(() => Promise.resolve(true)),
     useLocationPermission: () => ({
         permissionStatus: 'granted',
         setPermissionStatus: jest.fn(),

@@ -18,7 +18,9 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { ChangeLocationScreen } from './src/screens/ChangeLocationScreen';
 import { AnimatedSplash } from './src/components/AnimatedSplash';
 import { QueryProvider } from './src/providers/QueryProvider';
+import { SavedPlacesProvider } from './src/providers/SavedPlacesProvider';
 import { logger } from './src/utils/logger';
+import { navigationRef } from './src/navigation/navigationRef';
 
 // Keep the native splash screen up until the navigator has rendered. This must
 // run at module scope, before the first render, or the splash can hide early.
@@ -65,50 +67,52 @@ export default function App() {
     <RootProviders>
       <StatusBar style="dark" />
       <QueryProvider>
-        <NavigationContainer onReady={handleNavigationReady}>
-          <ErrorBoundary>
-            <OfflineNotice />
-            <Stack.Navigator>
-              <Stack.Screen
-                name="Home"
-                component={HomeScreen}
-                options={{ title: 'Meet Halfway' }}
-              />
-              <Stack.Screen
-                name="ChangeLocation"
-                component={ChangeLocationScreen}
-                options={{
-                  title: 'Change Location',
-                  headerBackTitle: 'Home',
-                }}
-              />
-              <Stack.Screen
-                name="LocationPermission"
-                component={LocationPermissionScreen}
-                options={{
-                  title: 'Location Access',
-                  headerBackVisible: false,
-                  gestureEnabled: false,
-                }}
-              />
-              <Stack.Screen
-                name="Results"
-                component={ResultsScreen}
-                options={{ title: 'Meeting Places' }}
-              />
-              <Stack.Screen
-                name="RestaurantDetail"
-                component={RestaurantDetailScreen}
-                options={({ route }) => ({ title: route.params.restaurant.name })}
-              />
-              <Stack.Screen
-                name="NoResults"
-                component={NoResultsScreen}
-                options={{ title: 'No Results', headerBackVisible: false }}
-              />
-            </Stack.Navigator>
-          </ErrorBoundary>
-        </NavigationContainer>
+        <SavedPlacesProvider>
+          <NavigationContainer ref={navigationRef} onReady={handleNavigationReady}>
+            <ErrorBoundary>
+              <OfflineNotice />
+              <Stack.Navigator>
+                <Stack.Screen
+                  name="Home"
+                  component={HomeScreen}
+                  options={{ title: 'Meet Halfway' }}
+                />
+                <Stack.Screen
+                  name="ChangeLocation"
+                  component={ChangeLocationScreen}
+                  options={{
+                    title: 'Change Location',
+                    headerBackTitle: 'Home',
+                  }}
+                />
+                <Stack.Screen
+                  name="LocationPermission"
+                  component={LocationPermissionScreen}
+                  options={{
+                    title: 'Location Access',
+                    headerBackVisible: false,
+                    gestureEnabled: false,
+                  }}
+                />
+                <Stack.Screen
+                  name="Results"
+                  component={ResultsScreen}
+                  options={{ title: 'Meeting Places' }}
+                />
+                <Stack.Screen
+                  name="RestaurantDetail"
+                  component={RestaurantDetailScreen}
+                  options={({ route }) => ({ title: route.params.restaurant.name })}
+                />
+                <Stack.Screen
+                  name="NoResults"
+                  component={NoResultsScreen}
+                  options={{ title: 'No Results', headerBackVisible: false }}
+                />
+              </Stack.Navigator>
+            </ErrorBoundary>
+          </NavigationContainer>
+        </SavedPlacesProvider>
 
         {showSplash && (
           <AnimatedSplash
