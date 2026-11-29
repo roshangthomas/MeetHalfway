@@ -277,7 +277,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
         }
 
         setError(null);
-        const result = await runMeetingSearch({
+        const pendingSearch = runMeetingSearch({
             user: { location: userLocation, address: userAddress || 'Current Location' },
             others: participants.map((p, i) => ({
                 name: participants.length === 1 ? 'Them' : `Them ${i + 1}`,
@@ -288,13 +288,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation, route }) => 
             travelMode,
             categories: selectedCategories,
         });
+        // The search now owns these tokens (its place lookups end their sessions): never resend
+        // them, whatever the outcome, including a cancel.
+        setParticipants(prev => prev.map(p => ({ ...p, sessionToken: null })));
+        const result = await pendingSearch;
         // null: cancelled or replaced by a newer search, so leave the screen alone.
         if (!result) {
             return;
         }
-
-        // The place lookups ended these autocomplete sessions; never reuse their tokens.
-        setParticipants(prev => prev.map(p => ({ ...p, sessionToken: null })));
 
         if (result.kind === 'results') {
             navigation.navigate('Results', {
