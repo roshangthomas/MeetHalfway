@@ -1,10 +1,10 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { FlatList, Text } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Participant, ParticipantTravel, Restaurant, RootStackParamList } from '../../types';
 import { ResultsScreen } from '../ResultsScreen';
 
@@ -105,6 +105,10 @@ const rowFor = (name: string) => screen.getByLabelText(new RegExp(`^\\d+\\. ${na
 const pinFor = (rank: number, name: string) => screen.getByLabelText(`${rank}. ${name}`);
 
 describe('ResultsScreen', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     it('should hide the stack header and summarise the search', async () => {
         await renderResults();
 
@@ -150,6 +154,24 @@ describe('ResultsScreen', () => {
         expect(rowFor('Alpha').props.accessibilityState).toEqual({ selected: false });
         expect(pinFor(3, 'Charlie').props.accessibilityState).toEqual({ selected: true });
         expect(pinFor(1, 'Alpha').props.accessibilityState).toEqual({ selected: false });
+    });
+
+    it('should scroll the list to the row of a tapped pin', async () => {
+        const scrollToIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+        await renderResults();
+
+        await fireEvent.press(pinFor(3, 'Charlie'));
+
+        await waitFor(() => expect(scrollToIndex).toHaveBeenCalledWith({ index: 2, animated: true, viewPosition: 0 }));
+    });
+
+    it('should scroll the list back to the top when the sort changes', async () => {
+        const scrollToOffset = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
+        await renderResults();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Fairest' }));
+
+        await waitFor(() => expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false }));
     });
 
     it('should toggle the saved state when a heart is pressed', async () => {

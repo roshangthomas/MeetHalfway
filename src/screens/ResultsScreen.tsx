@@ -5,6 +5,7 @@ import BottomSheet, { BottomSheetFlatList, type BottomSheetFlatListMethods } fro
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FilterModal } from '../components/FilterModal';
+import { useAppScrolledList } from '../components/results/appScrollHandlers';
 import { ResultRow } from '../components/results/ResultRow';
 import { ResultsMap } from '../components/results/ResultsMap';
 import { ResultsSheetHandle } from '../components/results/ResultsSheetHandle';
@@ -48,6 +49,8 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
     const [filters, setFilters] = useState<RestaurantFilters>(DEFAULT_RESULT_FILTERS);
     const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
     const { savedIds, toggleSaved } = useSavedPlaces();
+    // The sheet pins its list below the top snap point; this lets our own scrolls stick there.
+    const { scrollEventsHandlersHook, scrollToRow, scrollToTop } = useAppScrolledList(listRef);
 
     // The map runs edge to edge under the floating summary bar instead of a stack header.
     useLayoutEffect(() => {
@@ -76,8 +79,8 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
 
     const showTopOfList = useCallback(() => {
         resetSelection();
-        listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    }, [resetSelection]);
+        scrollToTop();
+    }, [resetSelection, scrollToTop]);
 
     const handleSortChange = useCallback(
         (option: SortOption) => {
@@ -110,10 +113,10 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
             selectFromPin(id);
             const index = visibleIds.indexOf(id);
             if (index >= 0) {
-                listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
+                scrollToRow(index);
             }
         },
-        [selectFromPin, visibleIds],
+        [selectFromPin, visibleIds, scrollToRow],
     );
 
     // Rows have no fixed height (text scales), so far rows may not be measured yet.
@@ -195,6 +198,7 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
                     <View style={styles.divider} />
                     <BottomSheetFlatList
                         ref={listRef}
+                        scrollEventsHandlersHook={scrollEventsHandlersHook}
                         data={visibleRestaurants}
                         keyExtractor={keyExtractor}
                         renderItem={renderItem}
