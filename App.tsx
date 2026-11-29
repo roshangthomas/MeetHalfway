@@ -1,9 +1,12 @@
 import React, { useState, useCallback } from 'react';
+import { StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { OfflineNotice } from './src/components/OfflineNotice';
 import { RootStackParamList } from './src/types';
@@ -27,6 +30,22 @@ const SPLASH_ANIMATION_DURATION_MS = 500;
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+/**
+ * Gesture handling must wrap the whole app, so this is the outermost view.
+ * Bottom-sheet modals render in a portal at the end of BottomSheetModalProvider,
+ * so their content sees only the contexts above it here (safe area), not the
+ * navigation or query providers: pass data and callbacks to sheets as props.
+ */
+function RootProviders({ children }: { children: React.ReactNode }) {
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <BottomSheetModalProvider>{children}</BottomSheetModalProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
 
@@ -43,7 +62,7 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaProvider>
+    <RootProviders>
       <StatusBar style="dark" />
       <QueryProvider>
         <NavigationContainer onReady={handleNavigationReady}>
@@ -99,6 +118,10 @@ export default function App() {
           />
         )}
       </QueryProvider>
-    </SafeAreaProvider>
+    </RootProviders>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
