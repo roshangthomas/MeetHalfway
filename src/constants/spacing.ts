@@ -25,6 +25,12 @@ export const BORDER_RADIUS = {
     ROUND: 999,
 } as const;
 
+/** Stacking order of full-screen layers (zIndex, and elevation on Android). */
+export const Z_INDEX = {
+    SPLASH: 999,
+    OVERLAY: 9999,
+} as const;
+
 /**
  * Safe-area edges for screens under the native-stack header. The header already
  * covers the top inset; Android draws edge-to-edge, so screens pad the sides and

@@ -7,6 +7,7 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import { navigationRef } from '../../navigation/navigationRef';
 import { ERROR_MESSAGES } from '../../constants';
 import { logger } from '../../utils/logger';
+import { AA_SMALL_TEXT, renderedTextContrast } from '../../test-utils/contrast';
 import type { RootStackParamList } from '../../types';
 
 const SECRET_DETAIL = 'TypeError: undefined is not an object (evaluating restaurant.travel[0])';
@@ -72,6 +73,15 @@ describe('ErrorBoundary', () => {
         expect(await screen.findByText('Home screen')).toBeOnTheScreen();
         expect(navigationRef.getRootState()?.routes.map((route) => route.name)).toEqual(['Home']);
     });
+
+    it.each([ERROR_MESSAGES.UNEXPECTED_ERROR_TITLE, ERROR_MESSAGES.UNEXPECTED_ERROR_BODY, 'Try Again', 'Go to Home'])(
+        'should render "%s" with at least 4.5:1 contrast',
+        async (text) => {
+            await renderApp(BrokenScreen);
+
+            expect(renderedTextContrast(screen.getByText(text))).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
+        },
+    );
 
     it('should leave a screen that keeps failing when Go to Home is pressed inside the screen', async () => {
         await renderApp(BrokenScreenWithOwnBoundary);

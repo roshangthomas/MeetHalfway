@@ -24,7 +24,14 @@ export const COLORS = {
     OVERLAY: 'rgba(0, 0, 0, 0.5)',
     BORDER_LIGHT: 'rgba(0, 0, 0, 0.05)',
     OFFLINE_BG: '#b52424',
+    /** Offline banner body text: white at 80% over OFFLINE_BG, flattened so its contrast can be checked. */
+    OFFLINE_TEXT_SECONDARY: '#F0D3D3',
     HEART: '#FF385C',
+    // Overlays on photos (ImageCarousel).
+    /** Page dots for the photos not shown. */
+    PHOTO_DOT_INACTIVE: 'rgba(255, 255, 255, 0.5)',
+    /** Circle behind the save (heart) icon. */
+    PHOTO_SCRIM: 'rgba(0, 0, 0, 0.3)',
     // Redesign (map-first Home/Loading/Results).
     /** Pulse ring around the user and midpoint markers. */
     PULSE_RING: 'rgba(74, 128, 240, 0.35)',
@@ -42,6 +49,11 @@ export const COLORS = {
     PRIMARY_TEXT: '#2A6AED',
     /** SUCCESS (#4CAF50) for small text: the fair-split gap label. */
     SUCCESS_TEXT: '#38813B',
+    /**
+     * WARNING (#F5A623) darkened the same way as SUCCESS_TEXT. Like the other *_TEXT
+     * tokens it also passes as a fill behind white text (FairnessBadge).
+     */
+    WARNING_TEXT: '#9F6607',
     /** TEXT_SECONDARY (#757575, 4.3:1 on tints) for small text on BACKGROUND or SELECTED_ROW. */
     TEXT_SECONDARY_ON_TINT: '#727272',
 } as const;

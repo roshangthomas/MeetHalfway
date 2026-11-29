@@ -1,28 +1,42 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-    View,
-    StyleSheet,
-    FlatList,
-    TouchableOpacity,
-    Dimensions,
-    NativeSyntheticEvent,
-    NativeScrollEvent,
     Animated,
+    FlatList,
+    LayoutChangeEvent,
+    ListRenderItem,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
+    StyleSheet,
+    TouchableOpacity,
+    View,
+    useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { FontAwesome } from '@expo/vector-icons';
-import { COLORS } from '../constants';
+import { ACCESSIBILITY_LABELS, BORDER_RADIUS, COLORS, SPACING } from '../constants';
 import { hapticLight } from '../utils';
 
 const placeholderImage = require('../../assets/placeholder-restaurant.png');
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_HORIZONTAL_MARGIN = 16;
+const DEFAULT_HEIGHT = 220;
+const IMAGE_TRANSITION_MS = 200;
+const DOT_SIZE = 6;
+const ACTIVE_DOT_SIZE = 7;
+const HEART_BUTTON_SIZE = 36;
+const HEART_ICON_SIZE = 20;
+/** Inset of the heart from the top-left corner, matching the corner radius. */
+const HEART_INSET = 12;
+/** Extends the 36pt heart past the 44pt minimum touch target. */
+const HEART_HIT_SLOP = { top: SPACING.SMALL, bottom: SPACING.SMALL, left: SPACING.SMALL, right: SPACING.SMALL };
+const HEART_POP = { toValue: 1.3, speed: 50, bounciness: 12 } as const;
+
+const photoKey = (_url: string, index: number) => index.toString();
 
 interface ImageCarouselProps {
     photoUrls?: string[];
     photoUrl?: string;
     height?: number;
+    /** Page width until the carousel has been laid out; the measured width is used after that. */
     width?: number;
     isSaved: boolean;
     onToggleSave: () => void;
@@ -32,105 +46,121 @@ interface ImageCarouselProps {
 export const ImageCarousel = React.memo<ImageCarouselProps>(({
     photoUrls,
     photoUrl,
-    height = 220,
+    height = DEFAULT_HEIGHT,
     width,
     isSaved,
     onToggleSave,
     showHeart = true,
 }) => {
+    const { width: windowWidth } = useWindowDimensions();
+    const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
     const [activeIndex, setActiveIndex] = useState(0);
-    const heartScale = useRef(new Animated.Value(1)).current;
-    const imageWidth = width ?? SCREEN_WIDTH - CARD_HORIZONTAL_MARGIN * 2;
+    const [heartScale] = useState(() => new Animated.Value(1));
+
+    // Pages must be exactly as wide as the visible area, or paging drifts (e.g. inside a
+    // card with borders, which is narrower than any width passed in).
+    const pageWidth = measuredWidth ?? width ?? windowWidth;
+
+    const images = useMemo(() => {
+        if (photoUrls && photoUrls.length > 0) {
+            return photoUrls;
+        }
+        return photoUrl ? [photoUrl] : [];
+    }, [photoUrls, photoUrl]);
+
+    // When the list shrinks below the current photo, move to its last photo, as the list does.
+    const lastIndex = Math.max(images.length - 1, 0);
+    if (activeIndex > lastIndex) {
+        setActiveIndex(lastIndex);
+    }
+    const currentIndex = Math.min(activeIndex, lastIndex);
+
+    const handleLayout = useCallback((event: LayoutChangeEvent) => {
+        setMeasuredWidth(event.nativeEvent.layout.width);
+    }, []);
+
+    const handleScrollEnd = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        if (pageWidth > 0) {
+            setActiveIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / pageWidth)));
+        }
+    }, [pageWidth]);
 
     const handleToggleSave = useCallback(() => {
         hapticLight();
         Animated.sequence([
-            Animated.spring(heartScale, {
-                toValue: 1.3,
-                useNativeDriver: true,
-                speed: 50,
-                bounciness: 12,
-            }),
-            Animated.spring(heartScale, {
-                toValue: 1,
-                useNativeDriver: true,
-                speed: 50,
-                bounciness: 12,
-            }),
+            Animated.spring(heartScale, { ...HEART_POP, useNativeDriver: true }),
+            Animated.spring(heartScale, { ...HEART_POP, toValue: 1, useNativeDriver: true }),
         ]).start();
         onToggleSave();
     }, [heartScale, onToggleSave]);
 
-    const images = photoUrls && photoUrls.length > 0
-        ? photoUrls
-        : photoUrl
-            ? [photoUrl]
-            : [];
+    const containerStyle = useMemo(() => [styles.container, { height }], [height]);
+    const photoStyle = useMemo(() => ({ width: pageWidth, height }), [pageWidth, height]);
+    const heartStyle = useMemo(() => ({ transform: [{ scale: heartScale }] }), [heartScale]);
 
-    const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        const index = Math.round(e.nativeEvent.contentOffset.x / imageWidth);
-        setActiveIndex(index);
-    }, [imageWidth]);
+    const getItemLayout = useCallback(
+        (_data: ArrayLike<string> | null | undefined, index: number) => ({ length: pageWidth, offset: pageWidth * index, index }),
+        [pageWidth],
+    );
+
+    const renderPhoto = useCallback<ListRenderItem<string>>(({ item }) => (
+        <Image
+            source={{ uri: item }}
+            style={photoStyle}
+            contentFit="cover"
+            transition={IMAGE_TRANSITION_MS}
+            cachePolicy="disk"
+        />
+    ), [photoStyle]);
 
     return (
-        <View style={[styles.imageContainer, { height }]}>
+        <View testID="image-carousel" style={containerStyle} onLayout={handleLayout}>
             {images.length > 0 ? (
                 <FlatList
+                    testID="image-carousel-pages"
                     data={images}
                     horizontal
                     pagingEnabled
                     showsHorizontalScrollIndicator={false}
-                    onMomentumScrollEnd={handleScroll}
+                    onMomentumScrollEnd={handleScrollEnd}
                     // Load photos as the user pages instead of every photo of every card on mount.
                     initialNumToRender={1}
                     windowSize={2}
-                    keyExtractor={(_, i) => i.toString()}
-                    renderItem={({ item }) => (
-                        <Image
-                            source={{ uri: item }}
-                            style={{ width: imageWidth, height }}
-                            contentFit="cover"
-                            transition={200}
-                            cachePolicy="disk"
-                        />
-                    )}
+                    getItemLayout={getItemLayout}
+                    keyExtractor={photoKey}
+                    renderItem={renderPhoto}
                 />
             ) : (
-                <Image
-                    source={placeholderImage}
-                    style={{ width: imageWidth, height }}
-                    contentFit="cover"
-                    transition={200}
-                />
+                <Image source={placeholderImage} style={photoStyle} contentFit="cover" transition={IMAGE_TRANSITION_MS} />
             )}
 
-            {/* Dot indicators */}
             {images.length > 1 && (
-                <View style={styles.dotsContainer}>
-                    {images.map((_, i) => (
-                        <View
-                            key={i}
-                            style={[
-                                styles.dot,
-                                i === activeIndex && styles.dotActive,
-                            ]}
-                        />
+                <View
+                    style={styles.dots}
+                    accessible
+                    accessibilityRole="text"
+                    accessibilityLabel={ACCESSIBILITY_LABELS.photoPosition(currentIndex + 1, images.length)}
+                >
+                    {images.map((url, index) => (
+                        <View key={photoKey(url, index)} style={[styles.dot, index === currentIndex && styles.dotActive]} />
                     ))}
                 </View>
             )}
 
-            {/* Heart / Bookmark */}
             {showHeart && (
                 <TouchableOpacity
                     style={styles.heartButton}
                     onPress={handleToggleSave}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    hitSlop={HEART_HIT_SLOP}
+                    accessibilityRole="button"
+                    accessibilityLabel={ACCESSIBILITY_LABELS.SAVE_PLACE}
+                    accessibilityState={{ selected: isSaved }}
                 >
-                    <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+                    <Animated.View style={heartStyle}>
                         <FontAwesome
                             name={isSaved ? 'heart' : 'heart-o'}
-                            size={20}
-                            color={isSaved ? COLORS.HEART : COLORS.SURFACE}
+                            size={HEART_ICON_SIZE}
+                            color={isSaved ? COLORS.HEART : COLORS.WHITE}
                         />
                     </Animated.View>
                 </TouchableOpacity>
@@ -142,40 +172,41 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
 ImageCarousel.displayName = 'ImageCarousel';
 
 const styles = StyleSheet.create({
-    imageContainer: {
-        borderRadius: 12,
+    container: {
+        borderRadius: BORDER_RADIUS.LARGE,
         overflow: 'hidden',
         backgroundColor: COLORS.GRAY_LIGHT,
     },
-    dotsContainer: {
+    dots: {
         position: 'absolute',
-        bottom: 10,
+        bottom: SPACING.SMALL,
         left: 0,
         right: 0,
         flexDirection: 'row',
         justifyContent: 'center',
-        gap: 5,
+        alignItems: 'center',
+        gap: SPACING.XS,
     },
     dot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: 'rgba(255,255,255,0.5)',
+        width: DOT_SIZE,
+        height: DOT_SIZE,
+        borderRadius: DOT_SIZE / 2,
+        backgroundColor: COLORS.PHOTO_DOT_INACTIVE,
     },
     dotActive: {
-        backgroundColor: COLORS.SURFACE,
-        width: 7,
-        height: 7,
-        borderRadius: 3.5,
+        width: ACTIVE_DOT_SIZE,
+        height: ACTIVE_DOT_SIZE,
+        borderRadius: ACTIVE_DOT_SIZE / 2,
+        backgroundColor: COLORS.WHITE,
     },
     heartButton: {
         position: 'absolute',
-        top: 12,
-        left: 12,
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: 'rgba(0,0,0,0.3)',
+        top: HEART_INSET,
+        left: HEART_INSET,
+        width: HEART_BUTTON_SIZE,
+        height: HEART_BUTTON_SIZE,
+        borderRadius: HEART_BUTTON_SIZE / 2,
+        backgroundColor: COLORS.PHOTO_SCRIM,
         justifyContent: 'center',
         alignItems: 'center',
     },

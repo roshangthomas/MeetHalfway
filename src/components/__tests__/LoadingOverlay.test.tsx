@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { LoadingOverlay } from '../LoadingOverlay';
 import { INFO_MESSAGES } from '../../constants';
+import { AA_SMALL_TEXT, renderedTextContrast } from '../../test-utils/contrast';
 
 jest.mock('lottie-react-native', () => {
     const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -73,5 +74,14 @@ describe('LoadingOverlay', () => {
 
         expect(screen.getByText(INFO_MESSAGES.SEARCH_IN_PROGRESS)).toBeOnTheScreen();
         expect(screen.queryByRole('button', { name: 'Cancel search' })).toBeNull();
+    });
+
+    it.each([INFO_MESSAGES.SEARCH_TAKING_LONGER, 'Cancel'])('should render "%s" with at least 4.5:1 contrast', async (text) => {
+        await render(<LoadingOverlay visible onTimeout={jest.fn()} />);
+        await act(async () => {
+            jest.advanceTimersByTime(TIMEOUT_MS);
+        });
+
+        expect(renderedTextContrast(screen.getByText(text))).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
     });
 });
