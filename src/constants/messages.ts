@@ -103,6 +103,15 @@ export const ACCESSIBILITY_LABELS = {
     CLOSE_FILTERS: 'Close filters',
     SAVE_PLACE: 'Save place',
     photoPosition: (position: number, count: number) => `Photo ${position} of ${count}`,
+    /** "Rated 4.5 out of 5, 146 reviews"; pass null to leave the count out. */
+    rating: (rating: string, reviewCount: number | null) => {
+        const ratingText = `Rated ${rating} out of 5`;
+        if (reviewCount === null) {
+            return ratingText;
+        }
+        return `${ratingText}, ${reviewCount === 1 ? '1 review' : `${reviewCount} reviews`}`;
+    },
+    fairness: (level: string) => `Fairness: ${level}`,
     CANCEL_SEARCH: 'Cancel search',
 } as const;
 

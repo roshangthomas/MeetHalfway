@@ -81,6 +81,19 @@ const COMPONENT_TEXT_PAIRS: Record<string, TextPair[]> = {
         pair('PRIMARY_TEXT', COLORS.PRIMARY_TEXT, 'BACKGROUND', COLORS.BACKGROUND),
         pair('WHITE', COLORS.WHITE, 'PRIMARY_STRONG', COLORS.PRIMARY_STRONG),
     ],
+    // Rating and review count, on white cards or the BACKGROUND screen.
+    RatingDisplay: [
+        pair('TEXT', COLORS.TEXT, 'SURFACE', COLORS.SURFACE),
+        pair('TEXT', COLORS.TEXT, 'BACKGROUND', COLORS.BACKGROUND),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'SURFACE', COLORS.SURFACE),
+        pair('TEXT_SECONDARY_ON_TINT', COLORS.TEXT_SECONDARY_ON_TINT, 'BACKGROUND', COLORS.BACKGROUND),
+    ],
+    // White label on each level's fill.
+    FairnessBadge: [
+        pair('WHITE', COLORS.WHITE, 'SUCCESS_TEXT', COLORS.SUCCESS_TEXT),
+        pair('WHITE', COLORS.WHITE, 'WARNING_TEXT', COLORS.WARNING_TEXT),
+        pair('WHITE', COLORS.WHITE, 'ERROR', COLORS.ERROR),
+    ],
 };
 
 describe('shared component text colours', () => {

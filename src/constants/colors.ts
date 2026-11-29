@@ -47,6 +47,11 @@ export const COLORS = {
     PRIMARY_TEXT: '#2A6AED',
     /** SUCCESS (#4CAF50) for small text: the fair-split gap label. */
     SUCCESS_TEXT: '#38813B',
+    /**
+     * WARNING (#F5A623) darkened the same way as SUCCESS_TEXT. Like the other *_TEXT
+     * tokens it also passes as a fill behind white text (FairnessBadge).
+     */
+    WARNING_TEXT: '#9F6607',
     /** TEXT_SECONDARY (#757575, 4.3:1 on tints) for small text on BACKGROUND or SELECTED_ROW. */
     TEXT_SECONDARY_ON_TINT: '#727272',
 } as const;
