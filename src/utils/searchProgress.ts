@@ -1,16 +1,10 @@
 import { SEARCH_PROGRESS_COPY } from '../constants';
+import type { SearchProgress } from '../services/meetingSearch';
 import type { Location, Participant } from '../types';
 import { formatMinutes } from './searchCopy';
 
-/**
- * Progress events from `searchMeetingPlaces` (mirrors `SearchProgress` in
- * src/services/meetingSearch.ts; the reducer only needs this shape).
- */
-export type SearchProgressEvent =
-    | { step: 'resolved'; participants: Participant[] }
-    | { step: 'route'; totalDurationMinutes: number | null; routeSegments: Location[][] }
-    | { step: 'midpoint'; searchCenter: Location; areaName: string | null }
-    | { step: 'travelTimes'; completed: number; total: number };
+/** Progress events from `searchMeetingPlaces`. */
+export type SearchProgressEvent = SearchProgress;
 
 export type SearchStepKey = 'route' | 'midpoint' | 'travelTimes';
 export type SearchStepStatus = 'pending' | 'active' | 'done';

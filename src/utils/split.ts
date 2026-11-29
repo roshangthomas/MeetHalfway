@@ -1,11 +1,11 @@
-import { SPLIT_COPY } from '../constants';
+import { FAIRNESS_THRESHOLDS, SPLIT_COPY } from '../constants';
 import { formatMinutes, participantLabel } from './searchCopy';
 
 /**
  * Largest gap (minutes) between the fastest and slowest person that still reads as
- * fair (green gap label). Matches the "very fair" fairness threshold.
+ * fair (green gap label): the "very fair" fairness threshold.
  */
-export const FAIR_GAP_MAX_MINUTES = 5;
+export const FAIR_GAP_MAX_MINUTES = FAIRNESS_THRESHOLDS.VERY_FAIR;
 
 /** Smallest segment width, so someone already at the venue keeps a visible sliver. */
 const MIN_SEGMENT_FLEX = 1;
