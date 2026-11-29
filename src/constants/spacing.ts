@@ -38,6 +38,9 @@ export const Z_INDEX = {
  */
 export const SCREEN_SAFE_AREA_EDGES = ['left', 'right', 'bottom'] as const;
 
+/** Bottom sheets keep their own bottom padding, or use the inset when it is larger. */
+export const SHEET_SAFE_AREA_EDGES = { bottom: 'maximum' } as const;
+
 /** Type sizes of the map-first Home, Loading and Results screens (design handoff). */
 export const TYPE_SCALE = {
     DISPLAY: 26,
