@@ -163,6 +163,7 @@ Before submitting code, ensure:
 - [ ] Files are under 300 lines
 - [ ] Performance optimizations applied (memo, useMemo, useCallback where needed)
 - [ ] Code follows naming conventions
+- [ ] /review-bugbot finds no High or Medium issues on the PR diff
 
 ### Don'ts
 - Don't add `console.log` — use the logger utility in `src/utils/logger.ts`
