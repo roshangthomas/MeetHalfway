@@ -24,12 +24,18 @@ interface LocationInputProps {
     placeholder: string;
     onInputFocus?: () => void;
     userLocation?: { latitude: number; longitude: number } | null;
+    /** Screen-reader label for the field (the placeholder is not a label). */
+    accessibilityLabel?: string;
+    /** `inline`: no fill or padding, for a field inside a row that already has its own background. */
+    variant?: 'default' | 'inline';
 }
 
 const DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 3;
 /** Lets a tap on a prediction land before the dropdown closes on blur. */
 const BLUR_CLOSE_DELAY_MS = 100;
+/** Height of the inline field: one 16pt line with room for descenders. */
+const INLINE_INPUT_HEIGHT = 24;
 
 /** Text the user typed. A new object per keystroke, so retyping the same text still searches. */
 interface Query {
@@ -43,6 +49,8 @@ export const LocationInput: React.FC<LocationInputProps> = ({
     placeholder,
     onInputFocus,
     userLocation,
+    accessibilityLabel,
+    variant = 'default',
 }) => {
     const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -126,7 +134,8 @@ export const LocationInput: React.FC<LocationInputProps> = ({
             <View style={styles.inputWrapper}>
                 <TextInput
                     ref={inputRef}
-                    style={styles.input}
+                    style={variant === 'inline' ? [styles.input, styles.inputInline] : styles.input}
+                    accessibilityLabel={accessibilityLabel}
                     value={value || ''}
                     onChangeText={handleChangeText}
                     placeholder={placeholder}
@@ -137,7 +146,7 @@ export const LocationInput: React.FC<LocationInputProps> = ({
             </View>
 
             {isDropdownOpen && predictions.length > 0 && (
-                <View style={styles.predictionsContainer}>
+                <View style={[styles.predictionsContainer, variant === 'inline' && styles.predictionsInline]}>
                     <ScrollView
                         keyboardShouldPersistTaps="always"
                         style={styles.scrollView}
@@ -182,6 +191,18 @@ const styles = StyleSheet.create({
         paddingHorizontal: SPACING.MEDIUM,
         fontSize: 15,
         color: COLORS.TEXT,
+    },
+    inputInline: {
+        height: INLINE_INPUT_HEIGHT,
+        backgroundColor: 'transparent',
+        borderRadius: 0,
+        paddingHorizontal: 0,
+        paddingVertical: 0,
+        fontSize: FONT_SIZES.LARGE,
+        fontWeight: '500',
+    },
+    predictionsInline: {
+        top: INLINE_INPUT_HEIGHT + SPACING.XS,
     },
     predictionsContainer: {
         position: 'absolute',
