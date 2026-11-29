@@ -41,6 +41,34 @@ export const SEARCH_PROGRESS_COPY = {
     STEP_TRAVEL_TIMES: 'Checking travel times',
     CANCEL: 'Cancel',
     countOf: (completed: number, total: number) => `${completed} of ${total}`,
+    // Screen-reader wording for each step's status.
+    STATUS_DONE: 'done',
+    STATUS_ACTIVE: 'in progress',
+    STATUS_PENDING: 'not started',
+    a11yStep: (label: string, status: string, value: string | null) =>
+        value ? `${label}, ${status}, ${value}` : `${label}, ${status}`,
+    PROGRESS: 'Search progress',
+} as const;
+
+export const HOME_COPY = {
+    CHANGE: 'Change',
+    changeLabel: (address: string) => `Your location, ${address}. Change`,
+    CHANGE_HINT: 'Opens a screen to change your starting location',
+    ENTER_LOCATION: 'Enter location...',
+    ADD_PERSON: 'Add person',
+    ADD_PERSON_HINT: 'Adds another person to the search',
+    removePerson: (name: string) => `Remove ${name}`,
+    REMOVE_PERSON_HINT: 'Removes this person from the search',
+    FIND: 'Find the middle',
+    FIND_HINT: 'Searches for places that are fair for everyone',
+    travelModeLabel: (mode: string) => `Travel mode, ${mode}`,
+    TRAVEL_MODE_HINT: 'Opens the travel mode choices',
+    categoriesLabel: (categories: string) => `Places, ${categories}`,
+    CATEGORIES_HINT: 'Opens the place type choices',
+    TRAVEL_MODE_TITLE: 'How are you getting there?',
+    CATEGORIES_TITLE: 'What kind of place?',
+    LAST_CATEGORY_HINT: 'At least one type of place stays selected',
+    PRECISION_HINT: 'Asks to use your precise location',
 } as const;
 
 export const RESULTS_COPY = {

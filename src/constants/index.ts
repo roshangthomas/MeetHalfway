@@ -11,7 +11,7 @@ export {
 } from './spacing';
 export { MAP_DELTAS, SEARCH_RADIUS, MAX_RESULTS, MAX_PARTICIPANTS, PARTICIPANT_COLORS } from './map';
 export { SHADOWS } from './shadows';
-export { SEARCH_COPY, SPLIT_COPY, SEARCH_PROGRESS_COPY, RESULTS_COPY } from './copy';
+export { SEARCH_COPY, SPLIT_COPY, SEARCH_PROGRESS_COPY, RESULTS_COPY, HOME_COPY } from './copy';
 export { TRAVEL_MODES, TRAVEL_MODE_CONFIG, type TravelModeConfig } from './travelModes';
 export {
     ERROR_MESSAGES,
