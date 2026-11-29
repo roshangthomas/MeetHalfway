@@ -25,6 +25,10 @@ export const ERROR_MESSAGES = {
     OFFLINE_BODY: 'Please check your WiFi or cellular connection',
     UNEXPECTED_ERROR_TITLE: 'Something went wrong',
     UNEXPECTED_ERROR_BODY: 'The app hit an unexpected problem. Try again, or go back to Home.',
+    ACTION_UNAVAILABLE_TITLE: "Can't Do That Right Now",
+    PHONE_CALL_FAILED: "This device couldn't start a phone call.",
+    OPEN_MAPS_FAILED: "This device couldn't open a maps app.",
+    DIRECTIONS_START_UNKNOWN: 'Your starting location is unknown, so directions can\'t be opened. Set your location on the Home screen and search again.',
 } as const;
 
 export const INFO_MESSAGES = {

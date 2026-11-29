@@ -5,8 +5,6 @@ import {
     StyleSheet,
     ScrollView,
     TouchableOpacity,
-    Linking,
-    Share,
     ActivityIndicator,
     Dimensions,
 } from 'react-native';
@@ -23,9 +21,6 @@ import {
     getTodayHoursText,
     getTodayDescriptionIndex,
     splitWeekdayDescription,
-    getDirectionsUrl,
-    getShareUrl,
-    getShareMessage,
     renderPriceLevelText,
     getSpecificType,
     TRAVEL_MODE_ICONS,
@@ -35,6 +30,7 @@ import { ImageCarousel } from '../components/ImageCarousel';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FairnessBadge } from '../components/FairnessBadge';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
+import { useRestaurantActions } from '../hooks/useRestaurantActions';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const HERO_HEIGHT = 280;
@@ -86,51 +82,12 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
         return () => controller.abort();
     }, [restaurant]);
 
-    const handleGetDirections = () => {
-        if (!userLocation) return;
-        const url = getDirectionsUrl(
-            userLocation,
-            { latitude: restaurant.latitude, longitude: restaurant.longitude },
-            travelMode,
-            restaurant.id
-        );
-        Linking.openURL(url).catch(err =>
-            logger.error('An error occurred while opening maps', err)
-        );
-    };
-
-    const handleShareLocation = async () => {
-        try {
-            const mapsUrl = getShareUrl(
-                restaurant.name,
-                { latitude: restaurant.latitude, longitude: restaurant.longitude },
-                restaurant.id
-            );
-            const message = getShareMessage(restaurant.name, restaurant.address, mapsUrl);
-            await Share.share({
-                message,
-                url: mapsUrl,
-                title: `${restaurant.name} Location`
-            });
-        } catch (error) {
-            logger.error('Error sharing location:', error);
-        }
-    };
-
-    const callRestaurant = () => {
-        if (detailedRestaurant.phoneNumber) {
-            Linking.openURL(`tel:${detailedRestaurant.phoneNumber}`);
-        }
-    };
-
-    const handleOpenAddress = () => {
-        if (detailedRestaurant.address) {
-            const url = `https://maps.apple.com/?q=${encodeURIComponent(detailedRestaurant.address)}`;
-            Linking.openURL(url).catch(err =>
-                logger.error('Error opening address in maps', err)
-            );
-        }
-    };
+    const { openAddress, callRestaurant, shareLocation, openDirections } = useRestaurantActions({
+        restaurant,
+        phoneNumber: detailedRestaurant.phoneNumber,
+        userLocation,
+        travelMode,
+    });
 
     // --- Derived data ---
     const openStatus = detailedRestaurant.isOpenNow;
@@ -298,7 +255,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                         <>
                             <TouchableOpacity
                                 style={styles.addressRow}
-                                onPress={handleOpenAddress}
+                                onPress={openAddress}
                                 activeOpacity={0.7}
                             >
                                 <FontAwesome name="map-marker" size={18} color={COLORS.PRIMARY} style={styles.addressIcon} />
@@ -346,7 +303,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
             <View style={styles.bottomBar}>
                 <TouchableOpacity
                     style={styles.directionsButton}
-                    onPress={handleGetDirections}
+                    onPress={openDirections}
                     activeOpacity={0.8}
                 >
                     <FontAwesome name="map" size={16} color={COLORS.SURFACE} />
@@ -355,7 +312,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
 
                 <TouchableOpacity
                     style={styles.iconButton}
-                    onPress={handleShareLocation}
+                    onPress={shareLocation}
                     activeOpacity={0.7}
                 >
                     <FontAwesome name="share-alt" size={18} color={COLORS.PRIMARY} />
