@@ -6,6 +6,15 @@ import type { ParticipantTravel, Restaurant } from '../../../types';
 import { ResultRow } from '../ResultRow';
 
 jest.mock('@expo/vector-icons', () => jest.requireActual('../../../test-utils/vectorIcons'));
+jest.mock('expo-image', () => {
+    const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const localThumbnail = require('../../../../assets/placeholder-restaurant.png');
+    return {
+        Image: ({ source }: { source: unknown }) => (
+            <MockView testID={source === localThumbnail ? 'local-thumbnail' : 'remote-thumbnail'} />
+        ),
+    };
+});
 
 const leg = (minutes: number | null): ParticipantTravel => ({
     minutes,
@@ -59,6 +68,8 @@ describe('ResultRow', () => {
         expect(screen.getByText('4.6')).toBeTruthy();
         expect(screen.getByText('(234) · $$$ · Bar')).toBeTruthy();
         expect(screen.getByText('You 14 min')).toBeTruthy();
+        expect(screen.getByTestId('local-thumbnail')).toBeOnTheScreen();
+        expect(screen.queryByTestId('remote-thumbnail')).toBeNull();
     });
 
     it('should open the place when pressed', async () => {

@@ -5,7 +5,16 @@ import { ImageCarousel } from '../ImageCarousel';
 
 jest.mock('expo-image', () => {
     const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
-    return { Image: ({ style }: { style: StyleProp<ViewStyle> }) => <MockView testID="carousel-photo" style={style} /> };
+    const localPhoto = require('../../../assets/placeholder-restaurant.png');
+    return {
+        Image: ({ source, style }: { source: unknown; style: StyleProp<ViewStyle> }) => (
+            <MockView
+                testID="carousel-photo"
+                nativeID={typeof source === 'string' && source !== localPhoto ? source : undefined}
+                style={style}
+            />
+        ),
+    };
 });
 jest.mock('@expo/vector-icons', () => jest.requireActual('../../test-utils/vectorIcons'));
 jest.mock('../../utils/haptics', () => ({ hapticLight: jest.fn() }));
@@ -38,17 +47,29 @@ async function scrollTo(offsetX: number) {
     });
 }
 
+const remotePhotos = () => screen.getAllByTestId('carousel-photo').map((image) => image.props.nativeID).filter(Boolean);
+
 describe('ImageCarousel', () => {
     it('should load only the first photo until the user pages', async () => {
         await render(carousel());
 
-        expect(screen.getAllByTestId('carousel-photo')).toHaveLength(1);
+        expect(remotePhotos()).toEqual(PHOTOS.slice(0, 1));
+
+        await scrollTo(320);
+        expect(remotePhotos()).toEqual(PHOTOS.slice(0, 2));
+
+        await scrollTo(0);
+        expect(remotePhotos()).toEqual(PHOTOS.slice(0, 2));
+
+        await scrollTo(640);
+        expect(remotePhotos()).toEqual(PHOTOS);
     });
 
     it('should show the placeholder when there are no photos', async () => {
         await render(carousel({ photoUrls: [] }));
 
         expect(screen.getAllByTestId('carousel-photo')).toHaveLength(1);
+        expect(remotePhotos()).toEqual([]);
     });
 
     describe('paging', () => {
@@ -56,6 +77,25 @@ describe('ImageCarousel', () => {
             await render(carousel());
 
             expect(screen.getByLabelText('Photo 1 of 3')).toBeOnTheScreen();
+        });
+
+        it('should load just one more photo from the next photo button', async () => {
+            await render(carousel());
+
+            await fireEvent.press(screen.getByRole('button', { name: 'Next photo' }));
+
+            expect(screen.getByLabelText('Photo 2 of 3')).toBeOnTheScreen();
+            expect(remotePhotos()).toEqual(PHOTOS.slice(0, 2));
+        });
+
+        it('should load a photo after a drag that settles without momentum', async () => {
+            await render(carousel());
+
+            await fireEvent(screen.getByTestId('image-carousel-pages'), 'scrollEndDrag', {
+                nativeEvent: { contentOffset: { x: 320, y: 0 } },
+            });
+
+            expect(remotePhotos()).toEqual(PHOTOS.slice(0, 2));
         });
 
         it('should size each photo to the measured width rather than the width passed in', async () => {
@@ -73,6 +113,7 @@ describe('ImageCarousel', () => {
             await scrollTo(400);
 
             expect(screen.getByLabelText('Photo 3 of 3')).toBeOnTheScreen();
+            expect(remotePhotos()).toEqual([PHOTOS[0], PHOTOS[2]]);
         });
 
         it('should move back to the last photo when the list shrinks below the current one', async () => {
