@@ -16,7 +16,6 @@ jest.mock('../../components/OfflineNotice', () => ({
         return <MockText>Offline notice</MockText>;
     },
 }));
-jest.mock('../../components/LocationInput', () => ({ LocationInput: () => null }));
 
 const mockUseUserLocation = jest.mocked(useUserLocation);
 const CHOSEN: Location = { latitude: 34.05, longitude: -118.24 };

@@ -20,27 +20,19 @@ jest.mock('../../utils/haptics', () => ({
     hapticSelection: jest.fn(),
 }));
 jest.mock('../../components/OfflineNotice', () => ({ OfflineNotice: () => null }));
-jest.mock('../../components/LocationInput', () => {
+jest.mock('../../components/home/AddressSearchPanel', () => {
     const { Pressable: MockPressable, Text: MockText } = jest.requireActual<typeof import('react-native')>('react-native');
     return {
-    // Picking a prediction: the text changes, then the place and its session token are reported.
-    LocationInput: ({
-        onChangeText,
-        onPlaceSelected,
-    }: {
-        onChangeText: (text: string) => void;
-        onPlaceSelected?: (placeId: string, description: string, sessionToken: string) => void;
-    }) => (
-        <MockPressable
-            accessibilityLabel="Pick Berkeley"
-            onPress={() => {
-                onChangeText('Berkeley, CA');
-                onPlaceSelected?.('place-1', 'Berkeley, CA', 'token-1');
-            }}
-        >
-            <MockText>Pick Berkeley</MockText>
-        </MockPressable>
-    ),
+        // Picking a suggestion reports the place and its session token.
+        AddressSearchPanel: ({
+            onSelectPlace,
+        }: {
+            onSelectPlace: (placeId: string, description: string, sessionToken: string) => void;
+        }) => (
+            <MockPressable accessibilityLabel="Pick Berkeley" onPress={() => onSelectPlace('place-1', 'Berkeley, CA', 'token-1')}>
+                <MockText>Pick Berkeley</MockText>
+            </MockPressable>
+        ),
     };
 });
 jest.mock('../../hooks/useUserLocation', () => ({
@@ -85,7 +77,8 @@ describe('HomeScreen search session tokens', () => {
         mockSearch.mockResolvedValue(null); // cancelled / replaced: no result comes back
         await renderHome();
 
-        await fireEvent.press(await screen.findByLabelText('Pick Berkeley'));
+        await fireEvent.press(await screen.findByLabelText('Them, Add location'));
+        await fireEvent.press(screen.getByLabelText('Pick Berkeley'));
         await fireEvent.press(screen.getByLabelText('Find the middle'));
         await waitFor(() => expect(mockSearch).toHaveBeenCalledTimes(1));
         await fireEvent.press(screen.getByLabelText('Find the middle'));

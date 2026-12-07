@@ -1,20 +1,9 @@
-import React, { useState, useEffect, useEffectEvent, useRef } from 'react';
-import {
-    StyleSheet,
-    View,
-    TextInput,
-    ScrollView,
-    TouchableOpacity,
-    Text,
-    Platform,
-    Keyboard,
-} from 'react-native';
-import type { TextInputInstance } from 'react-native';
-import { getPlacePredictions } from '../services/autocomplete';
-import { COLORS, MAX_RESULTS, SPACING, FONT_SIZES, BORDER_RADIUS } from '../constants';
-import { logger, generateSessionToken } from '../utils';
-import { useDebounce } from '../hooks/useDebounce';
-import { PlacePrediction } from '../types/api';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { Keyboard, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { BORDER_RADIUS, COLORS, SHADOWS, SPACING, TYPE_SCALE } from '../constants';
+import { usePlaceAutocomplete } from '../hooks/usePlaceAutocomplete';
+import type { PlacePrediction } from '../types/api';
+import { PredictionRow } from './location/PredictionRow';
 
 interface LocationInputProps {
     value: string | null;
@@ -26,22 +15,18 @@ interface LocationInputProps {
     userLocation?: { latitude: number; longitude: number } | null;
     /** Screen-reader label for the field (the placeholder is not a label). */
     accessibilityLabel?: string;
-    /** `inline`: no fill or padding, for a field inside a row that already has its own background. */
-    variant?: 'default' | 'inline';
 }
 
-const DEBOUNCE_MS = 300;
-const MIN_QUERY_LENGTH = 3;
 /** Lets a tap on a prediction land before the dropdown closes on blur. */
 const BLUR_CLOSE_DELAY_MS = 100;
-/** Height of the inline field: one 16pt line with room for descenders. */
-const INLINE_INPUT_HEIGHT = 24;
+const INPUT_HEIGHT = 50;
+const DROPDOWN_OFFSET = INPUT_HEIGHT + SPACING.XS;
+/** About four and a half rows, so a cut-off row shows the list scrolls. */
+const DROPDOWN_MAX_HEIGHT = 280;
+/** Keeps the dropdown above the content after the field (Android stacks by elevation). */
+const DROPDOWN_LAYER = 999;
 
-/** Text the user typed. A new object per keystroke, so retyping the same text still searches. */
-interface Query {
-    text: string;
-}
-
+/** Address field with a floating suggestion list, for the location screens' forms. */
 export const LocationInput: React.FC<LocationInputProps> = ({
     value,
     onChangeText,
@@ -50,74 +35,33 @@ export const LocationInput: React.FC<LocationInputProps> = ({
     onInputFocus,
     userLocation,
     accessibilityLabel,
-    variant = 'default',
 }) => {
-    const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
-    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-    // Only typed text is searched. Values set by the parent (a selection, a prefill, or another
-    // participant's address after a row is reused) never fetch or open the dropdown.
-    const [query, setQuery] = useState<Query | null>(null);
-    const debouncedQuery = useDebounce(query, DEBOUNCE_MS);
-    const inputRef = useRef<TextInputInstance>(null);
-    const sessionTokenRef = useRef(generateSessionToken());
-    // Bumped whenever earlier requests become stale (new request, selection, clear, blur, unmount).
-    const requestIdRef = useRef(0);
+    const { predictions, search, clear, completeSession } = usePlaceAutocomplete(userLocation);
     const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const closeDropdown = () => {
-        requestIdRef.current += 1;
-        setQuery(null);
-        setIsDropdownOpen(false);
-        setPredictions([]);
-    };
+    useEffect(
+        () => () => {
+            if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+        },
+        [],
+    );
 
-    // Reads the latest userLocation without making it a reason to refetch.
-    const fetchPredictions = useEffectEvent(async (text: string) => {
-        requestIdRef.current += 1;
-        const requestId = requestIdRef.current;
-        try {
-            const results = await getPlacePredictions(text, {
-                sessionToken: sessionTokenRef.current,
-                bias: userLocation ?? null,
-            });
-            if (requestId !== requestIdRef.current) return;
-            setPredictions(results.slice(0, MAX_RESULTS.PREDICTIONS));
-            setIsDropdownOpen(results.length > 0);
-        } catch (error) {
-            if (requestId !== requestIdRef.current) return;
-            logger.error('Failed to fetch place predictions:', error);
-            setPredictions([]);
-            setIsDropdownOpen(false);
-        }
-    });
-
-    useEffect(() => {
-        if (debouncedQuery) {
-            fetchPredictions(debouncedQuery.text);
-        }
-    }, [debouncedQuery]);
-
-    useEffect(() => () => {
-        requestIdRef.current += 1;
-        if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-    }, []);
-
+    // Only typed text is searched. Values set by the parent (a selection or a prefill)
+    // never fetch or open the dropdown.
     const handleChangeText = (text: string) => {
         onChangeText(text);
-        if (text.trim().length < MIN_QUERY_LENGTH) {
-            closeDropdown();
-        } else {
-            setQuery({ text });
-        }
+        search(text);
     };
 
-    const handleSelectPrediction = (prediction: PlacePrediction) => {
-        closeDropdown();
-        onChangeText(prediction.description);
-        onPlaceSelected?.(prediction.place_id, prediction.description, sessionTokenRef.current);
-        sessionTokenRef.current = generateSessionToken();
-        Keyboard.dismiss();
-    };
+    const handleSelectPrediction = useCallback(
+        (prediction: PlacePrediction) => {
+            clear();
+            onChangeText(prediction.description);
+            onPlaceSelected?.(prediction.place_id, prediction.description, completeSession());
+            Keyboard.dismiss();
+        },
+        [clear, onChangeText, onPlaceSelected, completeSession],
+    );
 
     const handleFocus = () => {
         if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
@@ -126,44 +70,33 @@ export const LocationInput: React.FC<LocationInputProps> = ({
 
     const handleBlur = () => {
         if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-        blurTimerRef.current = setTimeout(closeDropdown, BLUR_CLOSE_DELAY_MS);
+        blurTimerRef.current = setTimeout(clear, BLUR_CLOSE_DELAY_MS);
     };
 
     return (
         <View style={styles.container}>
-            <View style={styles.inputWrapper}>
-                <TextInput
-                    ref={inputRef}
-                    style={variant === 'inline' ? [styles.input, styles.inputInline] : styles.input}
-                    accessibilityLabel={accessibilityLabel}
-                    value={value || ''}
-                    onChangeText={handleChangeText}
-                    placeholder={placeholder}
-                    placeholderTextColor={COLORS.TEXT_SECONDARY}
-                    onFocus={handleFocus}
-                    onBlur={handleBlur}
-                />
-            </View>
+            <TextInput
+                style={styles.input}
+                accessibilityLabel={accessibilityLabel}
+                value={value || ''}
+                onChangeText={handleChangeText}
+                placeholder={placeholder}
+                placeholderTextColor={COLORS.TEXT_SECONDARY_ON_TINT}
+                autoCorrect={false}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
+            />
 
-            {isDropdownOpen && predictions.length > 0 && (
-                <View style={[styles.predictionsContainer, variant === 'inline' && styles.predictionsInline]}>
-                    <ScrollView
-                        keyboardShouldPersistTaps="always"
-                        style={styles.scrollView}
-                        nestedScrollEnabled={true}
-                    >
-                        {predictions.map((prediction) => (
-                            <TouchableOpacity
+            {predictions.length > 0 && (
+                <View style={styles.dropdown}>
+                    <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={styles.dropdownScroll}>
+                        {predictions.map((prediction, index) => (
+                            <PredictionRow
                                 key={prediction.place_id}
-                                style={styles.predictionItem}
-                                onPress={() => handleSelectPrediction(prediction)}
-                                activeOpacity={0.7}
-                                accessibilityRole="button"
-                            >
-                                <Text style={styles.predictionText}>
-                                    {prediction.description}
-                                </Text>
-                            </TouchableOpacity>
+                                prediction={prediction}
+                                onSelect={handleSelectPrediction}
+                                hasDivider={index < predictions.length - 1}
+                            />
                         ))}
                     </ScrollView>
                 </View>
@@ -175,64 +108,34 @@ export const LocationInput: React.FC<LocationInputProps> = ({
 const styles = StyleSheet.create({
     container: {
         width: '100%',
-        zIndex: 999,
-        elevation: Platform.OS === 'android' ? 999 : 0,
-        position: 'relative',
-    },
-    inputWrapper: {
-        width: '100%',
-        zIndex: 999,
-        elevation: Platform.OS === 'android' ? 999 : 0,
+        zIndex: DROPDOWN_LAYER,
+        elevation: Platform.OS === 'android' ? DROPDOWN_LAYER : 0,
     },
     input: {
-        height: 50,
+        height: INPUT_HEIGHT,
         backgroundColor: COLORS.BACKGROUND,
         borderRadius: BORDER_RADIUS.LARGE,
         paddingHorizontal: SPACING.MEDIUM,
-        fontSize: 15,
+        fontSize: TYPE_SCALE.BODY,
         color: COLORS.TEXT,
     },
-    inputInline: {
-        height: INLINE_INPUT_HEIGHT,
-        backgroundColor: 'transparent',
-        borderRadius: 0,
-        paddingHorizontal: 0,
-        paddingVertical: 0,
-        fontSize: FONT_SIZES.LARGE,
-        fontWeight: '500',
-    },
-    predictionsInline: {
-        top: INLINE_INPUT_HEIGHT + SPACING.XS,
-    },
-    predictionsContainer: {
+    dropdown: {
         position: 'absolute',
-        top: 54,
+        top: DROPDOWN_OFFSET,
         left: 0,
         right: 0,
+        maxHeight: DROPDOWN_MAX_HEIGHT,
+        // Padding instead of overflow: hidden, which would clip the iOS shadow; it keeps
+        // a pressed row's square corners inside the rounded card.
+        paddingHorizontal: SPACING.SMALL,
+        paddingVertical: SPACING.XS,
         backgroundColor: COLORS.SURFACE,
         borderRadius: BORDER_RADIUS.XL,
-        maxHeight: 200,
-        shadowColor: COLORS.TEXT,
-        shadowOffset: {
-            width: 0,
-            height: 4,
-        },
-        shadowOpacity: 0.12,
-        shadowRadius: 12,
-        elevation: Platform.OS === 'android' ? 999 : 0,
-        zIndex: 999,
-        overflow: 'hidden',
+        ...SHADOWS.MEDIUM,
+        zIndex: DROPDOWN_LAYER,
+        elevation: Platform.OS === 'android' ? DROPDOWN_LAYER : 0,
     },
-    scrollView: {
-        maxHeight: 200,
-    },
-    predictionItem: {
-        padding: 15,
-        borderBottomWidth: 1,
-        borderBottomColor: COLORS.BORDER_LIGHT,
-    },
-    predictionText: {
-        fontSize: FONT_SIZES.MEDIUM,
-        color: COLORS.TEXT,
+    dropdownScroll: {
+        maxHeight: DROPDOWN_MAX_HEIGHT - 2 * SPACING.XS,
     },
 });

@@ -94,7 +94,7 @@ Navigation rules:
 
 - **Home** (`screens/HomeScreen.tsx`, components in `components/home/`). A full-bleed `HomeMap` centred on the user with a pulsing `ParticipantMarker`, and `HomeSheet` over it:
   - a title ("Where are you two meeting?" / "…all meeting?")
-  - the route block: a "You" row with *Change*, and a `LocationInput` row per other person with remove controls
+  - the route block: a "You" row with *Change*, and a row per other person (their address, or *Add location*) with remove controls. Tapping a person's row swaps the sheet's content for `AddressSearchPanel`: the sheet grows to full height above the keyboard, with a search field and a full-width suggestion list (`PredictionRow`: name, area, distance). Picking a suggestion, *Done*, the keyboard's done key or Android back returns to the sheet; whatever was typed stays as the address
   - *Add person*, up to `MAX_PARTICIPANTS = 4` people in total
   - travel-mode and category pills that open bottom-sheet pickers (`TravelModeSheet`, `CategorySheet`; the last category can't be deselected)
   - *Find the middle*, disabled until every person has an address
@@ -295,7 +295,7 @@ Most state is local and lives as close to its use as possible.
 | `SavedPlacesProvider` / `useSavedPlaces` | One app-wide set of saved place ids (`savedIds`, `isSaved`, `toggleSaved`, `isLoaded`). Toggles made before storage loads are kept as intent and merged onto the stored ids, never overwriting them. Writes happen outside state updaters. `hooks/useSavedPlaces.ts` re-exports it. |
 | `QueryProvider` | The shared `QueryClient` (defaults: 5 min stale, 30 min GC, no refetch on focus, reconnect or mount) |
 
-Smaller hooks: `useLocationPermission`, `useLocationRequest`, `useManualLocationSubmit`, `useDebounce` (autocomplete, 300 ms, ≥ 3 characters), `useReduceMotion`, `useScreenReaderAnnouncement`, `useDismissOnBack`, `useKeyboardVerticalOffset`, `useScrollFieldIntoView`, `useRestaurantActions`.
+Smaller hooks: `useLocationPermission`, `useLocationRequest`, `useManualLocationSubmit`, `usePlaceAutocomplete` (shared by Home's address search and `LocationInput`: debounced 300 ms, ≥ 3 characters, one session token per pick, stale responses dropped), `useDebounce`, `useReduceMotion`, `useScreenReaderAnnouncement`, `useDismissOnBack`, `useKeyboardVerticalOffset`, `useScrollFieldIntoView`, `useRestaurantActions`.
 
 Search results travel to Results and RestaurantDetail as navigation params. They aren't persisted.
 

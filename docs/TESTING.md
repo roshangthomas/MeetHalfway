@@ -48,9 +48,10 @@ npm ci
 
 ### Home
 - [ ] The layout matches the design; the title says "two" for a pair and "all" for 3–4 people.
-- [ ] **Known risk (iOS):** with the keyboard up, every address field and its suggestion list stay above the keyboard, suggestions are tappable, the sheet scrolls with 4 people, and the sheet drops back down when the keyboard closes. Check the same on Android.
-- [ ] The suggestion list draws above the rows below it; tapping a suggestion right away works (Android).
-- [ ] Add person goes up to 3 others; removing one keeps the others' text; "Find the middle" stays disabled until every address is filled.
+- [ ] An empty person reads "Add location" in blue; tapping their row grows the sheet to full height with the keyboard already open (check Android, where `autoFocus` can be flaky). Reopening a filled row selects its text, so typing replaces it.
+- [ ] **Address search (iOS and Android):** the field and every suggestion stay above the keyboard; each suggestion shows a bold name, a grey area line and a distance in the device's unit (mi in the US and UK, km/m elsewhere); one tap on a suggestion fills the row and drops the sheet back down.
+- [ ] The search shows "Searching…", "No matches for …" and a network error when offline; ✕ clears the text; Done, the keyboard's done key and Android back all keep what was typed and go back.
+- [ ] Add person goes up to 3 others; removing one keeps the others' addresses; "Find the middle" stays disabled until every address is filled.
 - [ ] The Drive and place-type pills open picker sheets with a backdrop; the last place type can't be turned off; choices survive an app restart.
 - [ ] Android back with a picker open closes it without leaving the app; once it's closed (any way), back behaves normally.
 - [ ] Offline: one red banner; VoiceOver announces it.
