@@ -135,21 +135,19 @@ HomeScreen.runSearch
 | # | Step | Code | Detail |
 |---|---|---|---|
 | 1 | Resolve participants | `geocoding.resolveLocation` | All in parallel. An autocomplete pick is resolved by Place Details (New) with the essentials mask `id,location,formattedAddress` and the session token, which ends the billing session. A typed address, or a failed place lookup, falls back to Geocoding. An unknown address becomes `GEOCODING_FAILED` → "Unable to find that location". Emits `resolved`. |
-| 2 | Midpoint | `midpoint.calculateRoadMidpoint` | **2 people:** Directions for the selected mode. Walk the leg's steps adding up `duration.value` until half the total, then interpolate by time inside that step, along the step's own polyline when it has one. Identical endpoints return the shared point (no NaN). The route's overview polyline is split at the midpoint into one segment per person for the map. **3–4 people:** centroid with straight segments. Transient failures fall back to the centroid. Emits `route` (total minutes for 2 people, else null). |
-| 3 | Practical midpoint | `midpoint.findPracticalMidpoint` | Nearby Search around the midpoint for the selected categories, starting at 500 m and widening through `SEARCH_RADIUS.EXPANDED` (up to 30 km) only while empty. Score the 10 nearest (`MAX_RESULTS.VENUES_FOR_MIDPOINT`) with one Distance Matrix call, then move the search centre to the best-scoring venue with complete travel data. Otherwise keep the midpoint. |
-| 4 | Area name | `geocoding.reverseGeocodeAreaName` | Neighbourhood, then sublocality, then locality. Purely decorative: it runs alongside step 5, and every failure resolves to null. Emits `midpoint` with the search centre and area name. |
-| 5 | Venue search | `placesSearch.searchNearbyPlaces` | One Nearby Search (New) with **all selected categories** in `includedTypes`, `maxResultCount: 20`, and a circle `locationRestriction` from 1.5 km, widening only while empty. `CLOSED_TEMPORARILY` / `CLOSED_PERMANENTLY` businesses are dropped. `toPlaceSummary` is the single place-to-venue mapper (≤ 3 photos, Places price level → 0–4, `openNow`). No venues → `empty` with `NO_PLACES_FOUND`. |
-| 6 | Trim | `meetingSearch.nearestTo` | Keep the 40 candidates nearest the centre (haversine) **before** any Distance Matrix work. |
-| 7 | Travel times | `distanceMatrix.getBatchTravelInfo` | Origins = every participant. Destinations per request = `min(25, floor(100 / origins))`, so no request exceeds 100 elements. Batches run in parallel. Emits `travelTimes` with `0/total` first, then after each batch. A failed element or batch becomes `ParticipantTravel` with nulls (never a sentinel). A rejected key, exhausted quota or cancellation is rethrown, and so is the last failure when **every** batch fails, so being offline doesn't produce a list of unranked venues. |
-| 8 | Score and rank | `scoring.scoreVenue` | See below. Sort by score, keep the top `MAX_RESULTS.RESTAURANTS` (20). |
+| 2 | Midpoint | `midpoint.calculateRoadMidpoint` | **2 people:** Directions for the selected mode. Walk the leg's steps adding up `duration.value` until half the total, then interpolate by time inside that step, along the step's own polyline when it has one. Identical endpoints return the shared point (no NaN). The route's overview polyline is split at the midpoint into one segment per person for the map. **3–4 people:** centroid with straight segments. Transient failures fall back to the centroid. The midpoint is the search centre. Emits `route` (total minutes for 2 people, else null). |
+| 3 | Area name | `geocoding.reverseGeocodeAreaName` | Neighbourhood, then sublocality, then locality. Purely decorative: it runs alongside step 4, and every failure resolves to null. Emits `midpoint` with the search centre and area name. |
+| 4 | Venue search | `placesSearch.searchNearbyPlaces` | One Nearby Search (New) with **all selected categories** in `includedTypes`, `maxResultCount: 20`, and a circle `locationRestriction` from 1.5 km, widening only while empty. `CLOSED_TEMPORARILY` / `CLOSED_PERMANENTLY` businesses are dropped. `toPlaceSummary` is the single place-to-venue mapper (≤ 3 photos, Places price level → 0–4, `openNow`). No venues → `empty` with `NO_PLACES_FOUND`. |
+| 5 | Trim | `meetingSearch.nearestTo` | Keep the 10 candidates nearest the centre (haversine) **before** any Distance Matrix work. Each candidate costs one billed element per participant, and every result shown is one of them. |
+| 6 | Travel times | `distanceMatrix.getBatchTravelInfo` | Origins = every participant. Destinations per request = `min(25, floor(100 / origins))`, so no request exceeds 100 elements. Batches run in parallel. Emits `travelTimes` with `0/total` first, then after each batch. A failed element or batch becomes `ParticipantTravel` with nulls (never a sentinel). A rejected key, exhausted quota or cancellation is rethrown, and so is the last failure when **every** batch fails, so being offline doesn't produce a list of unranked venues. |
+| 7 | Score and rank | `scoring.scoreVenue` | See below. Sort by score. |
 
-One Nearby Search returns at most 20 places, so today the 40-candidate cap in step 6 and the 20-result cut in step 8 never bind, and step 7 makes one Distance Matrix request. They are safety limits in case more candidates are ever gathered.
+With at most 10 candidates, step 6 makes one Distance Matrix request even for four people (at most 40 elements).
 
-A typical two-person search makes about seven Google requests:
+A typical two-person search makes about five Google requests:
 
 - one place lookup per other person
 - Directions
-- Nearby Search and Distance Matrix for the practical midpoint
 - reverse geocoding
 - Nearby Search and Distance Matrix for the venues
 
@@ -268,7 +266,6 @@ The raw axios error is never attached as `cause`, because its config contains th
   |---|---|
   | Place lookup for an autocomplete pick | Geocode the address text |
   | Directions (non-fatal) | Centroid midpoint |
-  | Practical midpoint (non-fatal) | Route midpoint |
   | Area name | None shown |
   | One Distance Matrix batch | Unknown travel for those venues, ranked last |
   | Place details | Search-time data stays on screen, with an inline error and Retry |
@@ -447,7 +444,7 @@ The npm `build:*` scripts target Android. Run iOS builds with `eas build --platf
 - **The API key is embedded in the app.** `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` is inlined into the JavaScript bundle and appears in place-photo URLs. It can be extracted, and it can't carry an Android or iOS application restriction, because Places (New) requests and photo URLs don't send app identity. The mitigations are API restrictions, quotas and budget alerts. A server-side proxy would remove the key from the client.
 - **Legacy Directions and Distance Matrix are still in use.** Google has moved both to legacy status in favour of the Routes API (`computeRoutes`, `computeRouteMatrix`). Migrating is future work, and the client and error mapping are already split by API family to make it easier. Until then, both legacy APIs must stay enabled on the key.
 - **Search breadth.** One Nearby Search returns at most 20 places, ranked by Google's default (popularity), and the selected categories share those 20. With several categories selected, less popular types can be crowded out.
-- **Midpoint model.** For three or four people the starting midpoint is the geographic centroid rather than a travel-time optimum. The practical-midpoint step and the fairness ranking partly correct for this. Travel times don't account for traffic, and transit times depend on Google's defaults for "now".
+- **Midpoint model.** For three or four people the starting midpoint is the geographic centroid rather than a travel-time optimum. The fairness ranking partly corrects for this. Travel times don't account for traffic, and transit times depend on Google's defaults for "now".
 - **Results aren't persisted.** Search results live only in navigation params, and there is no offline mode or search history.
 - **Saved places are ids only.** Hearts persist across launches, but no screen lists saved places yet.
 - **The app is light-only and English-only.** Place details are requested in English so hours can be matched by day name.

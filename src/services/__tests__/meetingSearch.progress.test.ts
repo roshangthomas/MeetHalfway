@@ -1,6 +1,6 @@
 import { MeetingSearchInput, SearchProgress, searchMeetingPlaces } from '../meetingSearch';
 import { installFakeGoogle } from '../__testUtils__/fakeGoogle';
-import { AREA_NAME, createWorld, FAIR, ROAD_MIDPOINT, THEM, USER } from '../__testUtils__/meetingWorld';
+import { AREA_NAME, createWorld, ROAD_MIDPOINT, THEM, USER } from '../__testUtils__/meetingWorld';
 import { logger } from '../../utils/logger';
 
 jest.mock('../../api/client', () => ({
@@ -56,7 +56,7 @@ describe('searchMeetingPlaces progress', () => {
                 [THEM, ROAD_MIDPOINT],
             ],
         });
-        expect(events[2]).toEqual({ step: 'midpoint', searchCenter: FAIR.location, areaName: AREA_NAME });
+        expect(events[2]).toEqual({ step: 'midpoint', searchCenter: ROAD_MIDPOINT, areaName: AREA_NAME });
         expect(events.slice(3)).toEqual([
             { step: 'travelTimes', completed: 0, total: 3 },
             { step: 'travelTimes', completed: 3, total: 3 },
