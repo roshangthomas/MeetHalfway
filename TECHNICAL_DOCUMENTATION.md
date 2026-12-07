@@ -136,24 +136,23 @@ HomeScreen.runSearch
 |---|---|---|---|
 | 1 | Resolve participants | `geocoding.resolveLocation` | All in parallel. An autocomplete pick is resolved by Place Details (New) with the essentials mask `id,location,formattedAddress` and the session token, which ends the billing session. A typed address, or a failed place lookup, falls back to Geocoding. An unknown address becomes `GEOCODING_FAILED` → "Unable to find that location". Emits `resolved`. |
 | 2 | Midpoint | `midpoint.calculateRoadMidpoint` | **2 people:** Directions for the selected mode. Walk the leg's steps adding up `duration.value` until half the total, then interpolate by time inside that step, along the step's own polyline when it has one. Identical endpoints return the shared point (no NaN). The route's overview polyline is split at the midpoint into one segment per person for the map. **3–4 people:** centroid with straight segments. Transient failures fall back to the centroid. Emits `route` (total minutes for 2 people, else null). |
-| 3 | Practical midpoint | `midpoint.findPracticalMidpoint` | Nearby Search around the midpoint for the selected categories, starting at 500 m and widening through `SEARCH_RADIUS.EXPANDED` (up to 30 km) only while empty. Score the 10 nearest (`MAX_RESULTS.VENUES_FOR_MIDPOINT`) with one Distance Matrix call, then move the search centre to the best-scoring venue with complete travel data. Otherwise keep the midpoint. |
+| 3 | Practical midpoint | `midpoint.findPracticalMidpoint` | **Only when step 2 returned a centroid** (3–4 people, or no route between two). A two-person route midpoint is already halfway by travel time, so it becomes the search centre directly, which saves a Nearby Search and a Distance Matrix call. Nearby Search around the midpoint for the selected categories, starting at 500 m and widening through `SEARCH_RADIUS.EXPANDED` (up to 30 km) only while empty. Score the 10 nearest (`MAX_RESULTS.VENUES_FOR_MIDPOINT`) with one Distance Matrix call, then move the search centre to the best-scoring venue with complete travel data. Otherwise keep the midpoint. |
 | 4 | Area name | `geocoding.reverseGeocodeAreaName` | Neighbourhood, then sublocality, then locality. Purely decorative: it runs alongside step 5, and every failure resolves to null. Emits `midpoint` with the search centre and area name. |
 | 5 | Venue search | `placesSearch.searchNearbyPlaces` | One Nearby Search (New) with **all selected categories** in `includedTypes`, `maxResultCount: 20`, and a circle `locationRestriction` from 1.5 km, widening only while empty. `CLOSED_TEMPORARILY` / `CLOSED_PERMANENTLY` businesses are dropped. `toPlaceSummary` is the single place-to-venue mapper (≤ 3 photos, Places price level → 0–4, `openNow`). No venues → `empty` with `NO_PLACES_FOUND`. |
-| 6 | Trim | `meetingSearch.nearestTo` | Keep the 40 candidates nearest the centre (haversine) **before** any Distance Matrix work. |
+| 6 | Trim | `meetingSearch.nearestTo` | Keep the 10 candidates nearest the centre (haversine) **before** any Distance Matrix work. Each candidate costs one billed element per participant, and every result shown is one of them. |
 | 7 | Travel times | `distanceMatrix.getBatchTravelInfo` | Origins = every participant. Destinations per request = `min(25, floor(100 / origins))`, so no request exceeds 100 elements. Batches run in parallel. Emits `travelTimes` with `0/total` first, then after each batch. A failed element or batch becomes `ParticipantTravel` with nulls (never a sentinel). A rejected key, exhausted quota or cancellation is rethrown, and so is the last failure when **every** batch fails, so being offline doesn't produce a list of unranked venues. |
-| 8 | Score and rank | `scoring.scoreVenue` | See below. Sort by score, keep the top `MAX_RESULTS.RESTAURANTS` (20). |
+| 8 | Score and rank | `scoring.scoreVenue` | See below. Sort by score. |
 
-One Nearby Search returns at most 20 places, so today the 40-candidate cap in step 6 and the 20-result cut in step 8 never bind, and step 7 makes one Distance Matrix request. They are safety limits in case more candidates are ever gathered.
+With at most 10 candidates, step 7 makes one Distance Matrix request even for four people (at most 40 elements).
 
-A typical two-person search makes about seven Google requests:
+A typical two-person search makes about five Google requests:
 
 - one place lookup per other person
 - Directions
-- Nearby Search and Distance Matrix for the practical midpoint
 - reverse geocoding
 - Nearby Search and Distance Matrix for the venues
 
-Widening radii adds Nearby Search calls. Three or four people skip Directions.
+Widening radii adds Nearby Search calls. Three or four people skip Directions but add a Nearby Search and a Distance Matrix call for the practical midpoint, and so does a two-person search when no route is found.
 
 ### Scoring (`services/scoring.ts`)
 

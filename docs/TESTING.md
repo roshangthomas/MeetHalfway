@@ -94,4 +94,4 @@ npm ci
 - [ ] Errors are announced: detail failure, location lookup failure, and NoResults when it opens. The hidden loading overlay is skipped.
 
 ### Google billing sanity check
-After a few searches, check the Google Cloud console: autocomplete should be billed as sessions (one Place Details per selection), with about two Nearby Searches per search (one to place the practical midpoint, one for the venues; more only in sparse areas) and one Details call per detail screen opened.
+After a few searches, check the Google Cloud console: autocomplete should be billed as sessions (one Place Details per selection), with one Nearby Search per two-person search (two for three or four people, whose search also places a practical midpoint; more only in sparse areas) and one Details call per detail screen opened.
