@@ -23,7 +23,6 @@ const HEART_TOP = ROW_PADDING_VERTICAL + NAME_LINE_HEIGHT / 2 - MIN_TOUCH_TARGET
 const HEART_RIGHT = ROW_PADDING_HORIZONTAL - (MIN_TOUCH_TARGET - HEART_ICON_SIZE) / 2;
 /** Keeps the name clear of the heart target, which overlaps the content column. */
 const NAME_PADDING_RIGHT = MIN_TOUCH_TARGET + HEART_RIGHT - ROW_PADDING_HORIZONTAL + SPACING.XS;
-const IMAGE_TRANSITION_MS = 150;
 
 /** Height of a row at the default text size, before it has been measured. */
 export const RESULT_ROW_MIN_HEIGHT = THUMBNAIL_SIZE + 2 * ROW_PADDING_VERTICAL;
@@ -61,10 +60,6 @@ export const ResultRow = React.memo(function ResultRow({
     }, [restaurant, rank, accessibilityLabelPrefix]);
     const rowState = useMemo(() => ({ selected: isSelected }), [isSelected]);
     const heartState = useMemo(() => ({ checked: isSaved }), [isSaved]);
-    const photoSource = useMemo(
-        () => (restaurant.photoUrls[0] ? { uri: restaurant.photoUrls[0] } : placeholderImage),
-        [restaurant.photoUrls],
-    );
     const handlePress = useCallback(() => onPress(restaurant), [onPress, restaurant]);
     const handleToggleSaved = useCallback(() => onToggleSaved(restaurant.id), [onToggleSaved, restaurant.id]);
     const handleLayout = useCallback(
@@ -84,12 +79,9 @@ export const ResultRow = React.memo(function ResultRow({
             >
                 <View>
                     <Image
-                        source={photoSource}
-                        placeholder={placeholderImage}
+                        source={placeholderImage}
                         style={styles.thumbnail}
                         contentFit="cover"
-                        cachePolicy="disk"
-                        transition={IMAGE_TRANSITION_MS}
                         accessible={false}
                     />
                     <View testID="rank-badge" style={[styles.rankBadge, isSelected && styles.rankBadgeSelected]}>

@@ -61,6 +61,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
             <SafeAreaView edges={SCREEN_SAFE_AREA_EDGES} style={styles.container}>
                 <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
                     <ImageCarousel
+                        key={place.id}
                         photoUrls={place.photoUrls}
                         height={HERO_HEIGHT}
                         width={screenWidth}

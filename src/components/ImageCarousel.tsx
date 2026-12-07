@@ -1,11 +1,11 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
     Animated,
-    FlatList,
     LayoutChangeEvent,
-    ListRenderItem,
     NativeScrollEvent,
     NativeSyntheticEvent,
+    ScrollView,
+    type ScrollViewInstance,
     StyleSheet,
     TouchableOpacity,
     View,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { FontAwesome } from '@expo/vector-icons';
-import { ACCESSIBILITY_LABELS, BORDER_RADIUS, COLORS, SPACING } from '../constants';
+import { ACCESSIBILITY_LABELS, BORDER_RADIUS, COLORS, MIN_TOUCH_TARGET, SPACING } from '../constants';
 import { hapticLight } from '../utils';
 
 const placeholderImage = require('../../assets/placeholder-restaurant.png');
@@ -29,8 +29,6 @@ const HEART_INSET = 12;
 /** Extends the 36pt heart past the 44pt minimum touch target. */
 const HEART_HIT_SLOP = { top: SPACING.SMALL, bottom: SPACING.SMALL, left: SPACING.SMALL, right: SPACING.SMALL };
 const HEART_POP = { toValue: 1.3, speed: 50, bounciness: 12 } as const;
-
-const photoKey = (_url: string, index: number) => index.toString();
 
 interface ImageCarouselProps {
     photoUrls?: string[];
@@ -55,7 +53,9 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
     const { width: windowWidth } = useWindowDimensions();
     const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
     const [activeIndex, setActiveIndex] = useState(0);
+    const [visitedPhotos, setVisitedPhotos] = useState<ReadonlySet<string>>(() => new Set());
     const [heartScale] = useState(() => new Animated.Value(1));
+    const pages = useRef<ScrollViewInstance>(null);
 
     // Pages must be exactly as wide as the visible area, or paging drifts (e.g. inside a
     // card with borders, which is narrower than any width passed in).
@@ -68,7 +68,7 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
         return photoUrl ? [photoUrl] : [];
     }, [photoUrls, photoUrl]);
 
-    // When the list shrinks below the current photo, move to its last photo, as the list does.
+    // The scroll view clamps its offset when the list shrinks.
     const lastIndex = Math.max(images.length - 1, 0);
     if (activeIndex > lastIndex) {
         setActiveIndex(lastIndex);
@@ -79,11 +79,35 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
         setMeasuredWidth(event.nativeEvent.layout.width);
     }, []);
 
-    const handleScrollEnd = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        if (pageWidth > 0) {
-            setActiveIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / pageWidth)));
+    const selectPage = (index: number) => {
+        const nextIndex = Math.max(0, Math.min(index, lastIndex));
+        const photo = images[nextIndex];
+        setActiveIndex(nextIndex);
+        if (photo) {
+            setVisitedPhotos((visited) => visited.has(photo) ? visited : new Set(visited).add(photo));
         }
-    }, [pageWidth]);
+    };
+
+    const handleScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        if (pageWidth > 0) {
+            selectPage(Math.round(event.nativeEvent.contentOffset.x / pageWidth));
+        }
+    };
+
+    const handleScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const { contentOffset, targetContentOffset } = event.nativeEvent;
+        const index = Math.round(contentOffset.x / pageWidth);
+        // A drag that ends on a page can finish without a momentum event.
+        if (Math.abs(contentOffset.x - index * pageWidth) < 0.5
+            && Math.abs((targetContentOffset?.x ?? contentOffset.x) - contentOffset.x) < 0.5) {
+            selectPage(index);
+        }
+    };
+
+    const goToPage = (index: number) => {
+        selectPage(index);
+        pages.current?.scrollTo({ x: index * pageWidth, animated: true });
+    };
 
     const handleToggleSave = useCallback(() => {
         hapticLight();
@@ -98,38 +122,36 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
     const photoStyle = useMemo(() => ({ width: pageWidth, height }), [pageWidth, height]);
     const heartStyle = useMemo(() => ({ transform: [{ scale: heartScale }] }), [heartScale]);
 
-    const getItemLayout = useCallback(
-        (_data: ArrayLike<string> | null | undefined, index: number) => ({ length: pageWidth, offset: pageWidth * index, index }),
-        [pageWidth],
-    );
-
-    const renderPhoto = useCallback<ListRenderItem<string>>(({ item }) => (
-        <Image
-            source={{ uri: item }}
-            style={photoStyle}
-            contentFit="cover"
-            transition={IMAGE_TRANSITION_MS}
-            cachePolicy="disk"
-        />
-    ), [photoStyle]);
-
     return (
         <View testID="image-carousel" style={containerStyle} onLayout={handleLayout}>
             {images.length > 0 ? (
-                <FlatList
+                <ScrollView
+                    ref={pages}
                     testID="image-carousel-pages"
-                    data={images}
                     horizontal
                     pagingEnabled
+                    disableIntervalMomentum
+                    removeClippedSubviews={false}
                     showsHorizontalScrollIndicator={false}
+                    onScrollEndDrag={handleScrollEndDrag}
                     onMomentumScrollEnd={handleScrollEnd}
-                    // Load photos as the user pages instead of every photo of every card on mount.
-                    initialNumToRender={1}
-                    windowSize={2}
-                    getItemLayout={getItemLayout}
-                    keyExtractor={photoKey}
-                    renderItem={renderPhoto}
-                />
+                >
+                    {images.map((photo, index) => {
+                        // Offscreen pages keep their width without receiving a remote image source.
+                        const shouldLoad = index === 0 || index === currentIndex || visitedPhotos.has(photo);
+                        return (
+                            <Image
+                                key={index}
+                                source={shouldLoad ? photo : placeholderImage}
+                                placeholder={placeholderImage}
+                                style={photoStyle}
+                                contentFit="cover"
+                                transition={IMAGE_TRANSITION_MS}
+                                cachePolicy="disk"
+                            />
+                        );
+                    })}
+                </ScrollView>
             ) : (
                 <Image source={placeholderImage} style={photoStyle} contentFit="cover" transition={IMAGE_TRANSITION_MS} />
             )}
@@ -141,10 +163,31 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
                     accessibilityRole="text"
                     accessibilityLabel={ACCESSIBILITY_LABELS.photoPosition(currentIndex + 1, images.length)}
                 >
-                    {images.map((url, index) => (
-                        <View key={photoKey(url, index)} style={[styles.dot, index === currentIndex && styles.dotActive]} />
+                    {images.map((_, index) => (
+                        <View key={index} style={[styles.dot, index === currentIndex && styles.dotActive]} />
                     ))}
                 </View>
+            )}
+
+            {currentIndex > 0 && (
+                <TouchableOpacity
+                    style={[styles.photoButton, styles.previousPhotoButton]}
+                    accessibilityRole="button"
+                    accessibilityLabel={ACCESSIBILITY_LABELS.PREVIOUS_PHOTO}
+                    onPress={() => goToPage(currentIndex - 1)}
+                >
+                    <FontAwesome name="chevron-left" size={16} color={COLORS.WHITE} />
+                </TouchableOpacity>
+            )}
+            {currentIndex < lastIndex && (
+                <TouchableOpacity
+                    style={[styles.photoButton, styles.nextPhotoButton]}
+                    accessibilityRole="button"
+                    accessibilityLabel={ACCESSIBILITY_LABELS.NEXT_PHOTO}
+                    onPress={() => goToPage(currentIndex + 1)}
+                >
+                    <FontAwesome name="chevron-right" size={16} color={COLORS.WHITE} />
+                </TouchableOpacity>
             )}
 
             {showHeart && (
@@ -198,6 +241,23 @@ const styles = StyleSheet.create({
         height: ACTIVE_DOT_SIZE,
         borderRadius: ACTIVE_DOT_SIZE / 2,
         backgroundColor: COLORS.WHITE,
+    },
+    photoButton: {
+        position: 'absolute',
+        top: '50%',
+        marginTop: -MIN_TOUCH_TARGET / 2,
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
+        borderRadius: MIN_TOUCH_TARGET / 2,
+        backgroundColor: COLORS.PHOTO_SCRIM,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    previousPhotoButton: {
+        left: SPACING.SMALL,
+    },
+    nextPhotoButton: {
+        right: SPACING.SMALL,
     },
     heartButton: {
         position: 'absolute',
