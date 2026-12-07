@@ -3,17 +3,23 @@ import { StyleProp, ViewStyle } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ImageCarousel } from '../ImageCarousel';
 
+const mockImageProps = jest.fn();
+
 jest.mock('expo-image', () => {
     const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
     const localPhoto = require('../../../assets/placeholder-restaurant.png');
     return {
-        Image: ({ source, style }: { source: unknown; style: StyleProp<ViewStyle> }) => (
-            <MockView
-                testID="carousel-photo"
-                nativeID={typeof source === 'string' && source !== localPhoto ? source : undefined}
-                style={style}
-            />
-        ),
+        Image: (props: { source: unknown; style: StyleProp<ViewStyle>; cachePolicy?: string }) => {
+            mockImageProps(props);
+            const { source, style } = props;
+            return (
+                <MockView
+                    testID="carousel-photo"
+                    nativeID={typeof source === 'string' && source !== localPhoto ? source : undefined}
+                    style={style}
+                />
+            );
+        },
     };
 });
 jest.mock('@expo/vector-icons', () => jest.requireActual('../../test-utils/vectorIcons'));
@@ -63,6 +69,12 @@ describe('ImageCarousel', () => {
 
         await scrollTo(640);
         expect(remotePhotos()).toEqual(PHOTOS);
+    });
+
+    it('should keep loaded photos in the disk cache so reopening a venue does not download them again', async () => {
+        await render(carousel());
+
+        expect(mockImageProps).toHaveBeenCalledWith(expect.objectContaining({ source: PHOTOS[0], cachePolicy: 'disk' }));
     });
 
     it('should show the placeholder when there are no photos', async () => {

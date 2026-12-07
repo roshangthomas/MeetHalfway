@@ -147,7 +147,7 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
                                 style={photoStyle}
                                 contentFit="cover"
                                 transition={IMAGE_TRANSITION_MS}
-                                cachePolicy="none"
+                                cachePolicy="disk"
                             />
                         );
                     })}
