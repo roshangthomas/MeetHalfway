@@ -4,8 +4,8 @@ export const MAP_DELTAS = {
 } as const;
 
 export const SEARCH_RADIUS = {
-    DEFAULT: 1500,
-    EXPANDED: [500, 1500, 3000, 5000, 10000, 15000, 20000, 25000, 30000],
+    /** Venue search radii, tried in order while nothing is found. */
+    EXPANDED: [1500, 3000, 5000, 10000, 15000, 20000, 25000, 30000],
     /** Places API (New) caps circle radii at 50 km (search restriction and autocomplete bias). */
     MAX: 50000,
 } as const;
@@ -18,7 +18,6 @@ export const FAIRNESS_THRESHOLDS = {
 
 export const MAX_RESULTS = {
     PREDICTIONS: 5,
-    VENUES_FOR_MIDPOINT: 10,
 } as const;
 
 /** The user plus up to three others. */

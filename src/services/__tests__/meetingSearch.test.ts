@@ -3,7 +3,8 @@ import { createAppError } from '../../api/apiErrors';
 import { ERROR_MESSAGES } from '../../constants';
 import { MeetingSearchInput, searchMeetingPlaces } from '../meetingSearch';
 import { installFakeGoogle, RecordedCall } from '../__testUtils__/fakeGoogle';
-import { createWorld, DEFAULT_VENUES, FAIR, NEAR_USER, ROAD_MIDPOINT, THEM, USER, venueAt } from '../__testUtils__/meetingWorld';
+import { calculateMidpoint } from '../midpoint';
+import { ADDRESSES, createWorld, FAIR, NEAR_USER, ROAD_MIDPOINT, THEM, USER, venueAt } from '../__testUtils__/meetingWorld';
 
 jest.mock('../../api/client', () => ({
     ...jest.requireActual<typeof import('../../api/client')>('../../api/client'),
@@ -85,15 +86,26 @@ describe('searchMeetingPlaces', () => {
         expect(result.restaurants.map((r) => r.id).sort()).toEqual(venues.slice(0, 10).map((v) => v.id).sort());
     });
 
-    it('should search for venues and travel times only once for two people', async () => {
+    it.each([
+        ['two people', [other('Berkeley')]],
+        ['three people', [other('Berkeley', 'Them 1'), other('Emeryville', 'Them 2')]],
+    ])('should search for venues and travel times only once for %s', async (_group, others) => {
         const calls = installFakeGoogle(createWorld());
-        await searchMeetingPlaces(input());
+        await searchMeetingPlaces(input({ others }));
 
         expect(nearbyCalls(calls)).toHaveLength(1);
         expect(calls.filter((c) => c.path === '/distancematrix/json')).toHaveLength(1);
     });
 
-    it('should still move the meeting point onto a venue when no route is found between two people', async () => {
+    it('should search around the centroid of three people', async () => {
+        installFakeGoogle(createWorld());
+        const result = await searchMeetingPlaces(input({ others: [other('Berkeley', 'Them 1'), other('Emeryville', 'Them 2')] }));
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.searchCenter).toEqual(calculateMidpoint([USER, THEM, ADDRESSES.Emeryville]));
+    });
+
+    it('should search once around the centroid when no route is found between two people', async () => {
         const world = createWorld();
         const calls = installFakeGoogle({
             ...world,
@@ -103,17 +115,8 @@ describe('searchMeetingPlaces', () => {
         const result = await searchMeetingPlaces(input());
 
         if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
-        expect(result.searchCenter).toEqual(FAIR.location);
-        expect(nearbyCalls(calls)).toHaveLength(2);
-    });
-
-    it('should still move the meeting point onto a venue for three people', async () => {
-        const calls = installFakeGoogle(createWorld());
-        const result = await searchMeetingPlaces(input({ others: [other('Berkeley', 'Them 1'), other('Emeryville', 'Them 2')] }));
-
-        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
-        expect(DEFAULT_VENUES.map((venue) => venue.location)).toContainEqual(result.searchCenter);
-        expect(nearbyCalls(calls)).toHaveLength(2);
+        expect(result.searchCenter).toEqual(calculateMidpoint([USER, THEM]));
+        expect(nearbyCalls(calls)).toHaveLength(1);
     });
 
     it('should resolve a selected prediction with its session token', async () => {
