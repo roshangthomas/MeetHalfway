@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../api/apiErrors';
 import { ERROR_MESSAGES } from '../constants/messages';
-import { MAX_RESULTS, SEARCH_RADIUS } from '../constants/map';
+import { SEARCH_RADIUS } from '../constants/map';
 import { Location, Participant, PlaceCategory, PlaceSummary, Restaurant, TravelMode } from '../types';
 import { isAppError, isCancellation, toUserMessage } from '../utils/errors';
 import { haversineDistance } from '../utils/geo';
@@ -11,8 +11,11 @@ import { calculateRoadMidpoint, findPracticalMidpoint } from './midpoint';
 import { searchNearbyPlaces } from './placesSearch';
 import { scoreVenue } from './scoring';
 
-/** Venues measured with Distance Matrix; trimmed by distance from the center first. */
-const MAX_TRAVEL_CANDIDATES = 40;
+/**
+ * Venues measured with Distance Matrix, nearest the center first. Each costs one billed element
+ * per participant, and every result shown is one of them.
+ */
+const MAX_TRAVEL_CANDIDATES = 10;
 /** Main search radii: start at the default and widen only while nothing is found. */
 const VENUE_SEARCH_RADII = SEARCH_RADIUS.EXPANDED.filter((radius) => radius >= SEARCH_RADIUS.DEFAULT);
 const USER_NAME = 'You';
@@ -90,7 +93,12 @@ async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSi
     throwIfAborted(signal);
     emit({ step: 'route', totalDurationMinutes: route.totalDurationMinutes, routeSegments: route.routeSegments });
 
-    const searchCenter = await findPracticalMidpoint(locations, route.midpoint, travelMode, categories, signal);
+    // A route midpoint is already halfway by travel time, so only a centroid (3+ people, or no route
+    // between two) is moved onto a venue. That step costs its own Nearby Search and Distance Matrix call.
+    const isHalfwayByTime = route.totalDurationMinutes !== null;
+    const searchCenter = isHalfwayByTime
+        ? route.midpoint
+        : await findPracticalMidpoint(locations, route.midpoint, travelMode, categories, signal);
     throwIfAborted(signal);
 
     // The area name is decorative: look it up alongside the venue search and never fail on it.
@@ -118,8 +126,7 @@ async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSi
             const venueTravel = travel[index] ?? [];
             return { ...venue, travel: venueTravel, ...scoreVenue(venueTravel, venue.rating) };
         })
-        .sort((a, b) => b.score - a.score)
-        .slice(0, MAX_RESULTS.RESTAURANTS);
+        .sort((a, b) => b.score - a.score);
 
     return { kind: 'results', restaurants, participants, searchCenter };
 }

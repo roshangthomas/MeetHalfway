@@ -17,7 +17,6 @@ export const FAIRNESS_THRESHOLDS = {
 } as const;
 
 export const MAX_RESULTS = {
-    RESTAURANTS: 20,
     PREDICTIONS: 5,
     VENUES_FOR_MIDPOINT: 10,
 } as const;
