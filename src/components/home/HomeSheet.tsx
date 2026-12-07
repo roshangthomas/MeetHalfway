@@ -1,11 +1,21 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+    Keyboard,
+    LayoutAnimation,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+    type LayoutChangeEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, HOME_COPY, MIN_TOUCH_TARGET, SHADOWS, SHEET_RADIUS, SPACING, TYPE_SCALE } from '../../constants';
-import type { UseParticipantsResult, UserLocationStatus } from '../../hooks';
+import { useDismissOnBack, useReduceMotion, type UseParticipantsResult, type UserLocationStatus } from '../../hooks';
 import type { Location, PlaceCategory, TravelMode } from '../../types';
-import { homeTitle } from '../../utils';
+import { homeTitle, participantLabel } from '../../utils';
+import { AddressSearchPanel } from './AddressSearchPanel';
 import { FindButton } from './FindButton';
 import { DetectingLocation, LocationUnavailable } from './LocationStatus';
 import { PrecisionBanner } from './PrecisionBanner';
@@ -20,6 +30,8 @@ const TITLE_LETTER_SPACING = -0.52;
 const ADD_ICON_SIZE = 20;
 /** The sheet never covers more than this share of the screen; its content scrolls instead. */
 const MAX_SHEET_HEIGHT = '75%';
+/** Opening and closing the address search: the sheet grows or shrinks instead of jumping. */
+const SEARCH_TRANSITION = LayoutAnimation.create(220, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity);
 
 export interface HomeSheetProps {
     locationStatus: UserLocationStatus;
@@ -43,15 +55,79 @@ export interface HomeSheetProps {
     onLayout?: (event: LayoutChangeEvent) => void;
 }
 
-/** Home's search panel (2a): title, who's meeting, how and where, and "Find the middle". */
+/**
+ * Home's search panel (2a): title, who's meeting, how and where, and "Find the middle".
+ * Tapping a person's row swaps the content for that person's address search.
+ */
 export const HomeSheet = React.memo(function HomeSheet(props: HomeSheetProps) {
     const { locationStatus, userLocation, participants } = props;
+    const { update } = participants;
     const insets = useSafeAreaInsets();
+    const isReduceMotionEnabled = useReduceMotion();
+    const [editingId, setEditingId] = useState<string | null>(null);
     const contentStyle = useMemo(
         () => [styles.content, { paddingBottom: insets.bottom + SPACING.LARGE }],
         [insets.bottom],
     );
+    const searchSheetStyle = useMemo(
+        () => [styles.sheet, styles.searchSheet, { marginTop: insets.top + SPACING.SMALL }],
+        [insets.top],
+    );
     const isReady = userLocation !== null;
+    const editingIndex = participants.participants.findIndex((participant) => participant.id === editingId);
+    const editing = editingIndex >= 0 ? participants.participants[editingIndex] : null;
+
+    const animateSheet = useCallback(() => {
+        if (!isReduceMotionEnabled) LayoutAnimation.configureNext(SEARCH_TRANSITION);
+    }, [isReduceMotionEnabled]);
+
+    const openSearch = useCallback(
+        (id: string) => {
+            animateSheet();
+            setEditingId(id);
+        },
+        [animateSheet],
+    );
+
+    const closeSearch = useCallback(() => {
+        Keyboard.dismiss();
+        animateSheet();
+        setEditingId(null);
+    }, [animateSheet]);
+
+    useDismissOnBack(editing !== null, closeSearch);
+
+    const handleSearchTextChange = useCallback(
+        (address: string) => {
+            if (editingId) update(editingId, { address, placeId: null, sessionToken: null });
+        },
+        [update, editingId],
+    );
+
+    const handleSelectPlace = useCallback(
+        (placeId: string, address: string, sessionToken: string) => {
+            if (editingId) update(editingId, { placeId, address, sessionToken });
+            closeSearch();
+        },
+        [update, editingId, closeSearch],
+    );
+
+    if (editing) {
+        // No onLayout: the map keeps the padding of the collapsed sheet it will return to.
+        return (
+            <View testID="home-sheet" style={searchSheetStyle}>
+                <AddressSearchPanel
+                    name={participantLabel(editingIndex + 1, participants.participants.length + 1)}
+                    position={editingIndex + 1}
+                    value={editing.address}
+                    userLocation={userLocation}
+                    onChangeText={handleSearchTextChange}
+                    onSelectPlace={handleSelectPlace}
+                    onDone={closeSearch}
+                />
+            </View>
+        );
+    }
 
     return (
         <View testID="home-sheet" style={styles.sheet} onLayout={props.onLayout}>
@@ -80,8 +156,7 @@ export const HomeSheet = React.memo(function HomeSheet(props: HomeSheetProps) {
                             userAddress={props.userAddressText}
                             onChangeLocation={props.onChangeLocation}
                             participants={participants.participants}
-                            userLocation={userLocation}
-                            onUpdateParticipant={participants.update}
+                            onEditParticipant={openSearch}
                             onRemoveParticipant={props.onRemoveParticipant}
                         />
                         {participants.canAdd && (
@@ -121,6 +196,11 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: SHEET_RADIUS,
         borderTopRightRadius: SHEET_RADIUS,
         ...SHADOWS.SHEET,
+    },
+    // Address search: the sheet fills the space above the keyboard, up to the status bar.
+    searchSheet: {
+        flex: 1,
+        maxHeight: '100%',
     },
     content: {
         paddingTop: SPACING.SMALL + SPACING.XS / 2,

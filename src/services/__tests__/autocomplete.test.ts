@@ -20,13 +20,20 @@ beforeEach(() => {
 describe('getPlacePredictions', () => {
     const suggestions = {
         suggestions: [
-            { placePrediction: { placeId: 'p1', text: { text: 'Blue Bottle, Oakland, CA' } } },
+            {
+                placePrediction: {
+                    placeId: 'p1',
+                    text: { text: 'Blue Bottle, Oakland, CA' },
+                    structuredFormat: { mainText: { text: 'Blue Bottle' }, secondaryText: { text: 'Oakland, CA' } },
+                    distanceMeters: 1240,
+                },
+            },
             { queryPrediction: { text: { text: 'coffee near me' } } },
             { placePrediction: { placeId: 'p2', text: { text: 'Blue Door, Berkeley, CA' } } },
         ],
     };
 
-    it('should POST the input, session token and a 50 km location bias', async () => {
+    it('should POST the input, session token, a 50 km location bias and the origin for distances', async () => {
         respondPost(suggestions);
         await getPlacePredictions('blue', { sessionToken: 'tok-1', bias: { latitude: 37.8, longitude: -122.27 } });
 
@@ -36,22 +43,47 @@ describe('getPlacePredictions', () => {
             input: 'blue',
             sessionToken: 'tok-1',
             locationBias: { circle: { center: { latitude: 37.8, longitude: -122.27 }, radius: 50000 } },
+            origin: { latitude: 37.8, longitude: -122.27 },
         });
-        expect(options.fieldMask).toContain('suggestions.placePrediction.placeId');
+        expect(options.fieldMask.split(',')).toEqual([
+            'suggestions.placePrediction.placeId',
+            'suggestions.placePrediction.text.text',
+            'suggestions.placePrediction.structuredFormat.mainText.text',
+            'suggestions.placePrediction.structuredFormat.secondaryText.text',
+            'suggestions.placePrediction.distanceMeters',
+        ]);
     });
 
-    it('should omit the location bias when the location is unknown', async () => {
+    it('should omit the location bias and origin when the location is unknown', async () => {
         respondPost(suggestions);
         await getPlacePredictions('blue', { sessionToken: 'tok-1', bias: null });
         expect(mockPost.mock.calls[0][1]).toEqual({ input: 'blue', sessionToken: 'tok-1' });
     });
 
-    it('should return place predictions only, in API order', async () => {
+    it('should return place predictions only, in API order, split into name and area', async () => {
         respondPost(suggestions);
         await expect(getPlacePredictions('blue', { sessionToken: 't' })).resolves.toEqual([
-            { place_id: 'p1', description: 'Blue Bottle, Oakland, CA' },
-            { place_id: 'p2', description: 'Blue Door, Berkeley, CA' },
+            {
+                place_id: 'p1',
+                description: 'Blue Bottle, Oakland, CA',
+                mainText: 'Blue Bottle',
+                secondaryText: 'Oakland, CA',
+                distanceMeters: 1240,
+            },
+            // No split or distance from Google: the whole text is the name.
+            {
+                place_id: 'p2',
+                description: 'Blue Door, Berkeley, CA',
+                mainText: 'Blue Door, Berkeley, CA',
+                secondaryText: null,
+                distanceMeters: null,
+            },
         ]);
+    });
+
+    it('should reject a malformed structured format with a server error', async () => {
+        respondPost({ suggestions: [{ placePrediction: { placeId: 'p1', text: { text: 'x' }, structuredFormat: {} } }] });
+        await expect(getPlacePredictions('blue', { sessionToken: 't' })).rejects.toMatchObject({ code: 'SERVER' });
     });
 
     it('should return an empty list when the API returns no suggestions', async () => {
