@@ -1,5 +1,5 @@
 export { openLocationSettings, openDeviceLocationSettings } from './settings';
-export { formatAddressForDisplay, getSpecificType, TRAVEL_MODE_ICONS } from './formatting';
+export { formatAddressForDisplay, getPlaceIcon, getSpecificType, TRAVEL_MODE_ICONS, type PlaceIconName } from './formatting';
 export { logger } from './logger';
 export {
     AppError,

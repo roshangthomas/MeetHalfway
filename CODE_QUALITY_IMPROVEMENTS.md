@@ -240,7 +240,7 @@ function useDebounce<T>(value: T, delay: number): T;
 - [x] Added `FlatList` optimization props (`windowSize`, `initialNumToRender`, `maxToRenderPerBatch`, `removeClippedSubviews`, `getItemLayout`)
 - [x] Added `useCallback` for `renderItem` and `getItemLayout` functions
 
-> **2026-11 update:** `RestaurantList` and `RestaurantCard` were replaced by `ResultRow` (`React.memo`) in a `BottomSheetFlatList` on the Results screen, with `keyExtractor`, `windowSize={10}` and `removeClippedSubviews`. Rows change height with text size, so there is no `getItemLayout`. `onScrollToIndexFailed` falls back to an estimated offset instead. Images use `expo-image` with `cachePolicy="disk"`, and `ImageCarousel` renders photos lazily (`initialNumToRender={1}`, `windowSize={2}`).
+> **2026-11 update:** `RestaurantList` and `RestaurantCard` were replaced by `ResultRow` (`React.memo`) in a `BottomSheetFlatList` on the Results screen, with `keyExtractor`, `windowSize={10}` and `removeClippedSubviews`. Rows change height with text size, so there is no `getItemLayout`. `onScrollToIndexFailed` falls back to an estimated offset instead. Rows show a category icon instead of a photo. `ImageCarousel` uses `expo-image` with `cachePolicy="disk"` and requests each photo only when the user reaches it.
 
 ---
 

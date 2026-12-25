@@ -70,7 +70,7 @@ npm ci
 - [ ] At 54% or 30%, tapping a far pin shows the "selected place" row pinned above the list. Swiping up expands the sheet and scrolls to that row; dragging down settles at 30% (it doesn't jump to 90%).
 - [ ] **Known risk:** at 90%, scroll to rows 6–10, drag the grabber to 54%, tap "Top rated": the list should show the new #1. The sheet library may hold the old scroll position.
 - [ ] Sort chips reorder rows and renumber pins; Filters opens above the sheet; applying updates the count, the chip label ("Filters (n)") and the pins; filtering everything out shows the message inside the sheet.
-- [ ] Thumbnails load (Places API (New) photos); the heart toggles without opening the row and stays saved after Detail → back and after a restart.
+- [ ] Each row shows an icon for its kind of place (fork and knife, cup, leaf, …), not a photo; the heart toggles without opening the row and stays saved after Detail → back and after a restart.
 - [ ] The summary bar reads e.g. "Drive · Restaurants, Bars"; Back, Edit and the system back gesture return to Home with inputs kept.
 - [ ] Largest text size: rows grow without overlapping the heart; the summary bar and chips stay usable.
 
@@ -80,7 +80,7 @@ npm ci
 - [ ] The open/closed badge (outlined) matches reality.
 - [ ] Address opens Apple Maps on iOS and Google Maps on Android; Directions uses the chosen travel mode; Share includes the link once (iOS); Call works.
 - [ ] **Known risk (iOS):** cancelling the "Call …?" prompt shouldn't show a "couldn't start a phone call" alert.
-- [ ] The photo carousel pages without drift; dots update; the heart reads "Save place, selected".
+- [ ] The first photo loads on opening; each later one loads after a swipe or a tap on the arrows. The carousel pages without drift; dots update; the heart reads "Save place, selected".
 
 ### Filter sheet
 - [ ] It reaches the bottom edge (Android gesture and 3-button navigation; iOS above the home indicator); the keyboard doesn't hide the reviews field.

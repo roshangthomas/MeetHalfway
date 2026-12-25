@@ -1,17 +1,15 @@
 import React, { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { Image } from 'expo-image';
 import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { BORDER_RADIUS, COLORS, MIN_TOUCH_TARGET, RESULTS_COPY, SPACING, SPLIT_COPY, TYPE_SCALE } from '../../constants';
 import type { Restaurant } from '../../types';
-import { restaurantMeta, resultRowAccessibilityLabel, saveButtonLabel } from '../../utils';
+import { getPlaceIcon, restaurantMeta, resultRowAccessibilityLabel, saveButtonLabel } from '../../utils';
 import { TravelSplitBar } from './TravelSplitBar';
-
-const placeholderImage = require('../../../assets/placeholder-restaurant.png');
 
 const ROW_PADDING_VERTICAL = 14;
 const ROW_PADDING_HORIZONTAL = SPACING.LARGE;
 const THUMBNAIL_SIZE = 76;
+const THUMBNAIL_ICON_SIZE = 32;
 const RANK_BADGE_SIZE = 22;
 const RANK_BADGE_OFFSET = -6;
 const RANK_BADGE_BORDER = 2;
@@ -78,12 +76,14 @@ export const ResultRow = React.memo(function ResultRow({
                 accessibilityState={rowState}
             >
                 <View>
-                    <Image
-                        source={placeholderImage}
-                        style={styles.thumbnail}
-                        contentFit="cover"
-                        accessible={false}
-                    />
+                    {/* An icon rather than a photo: each photo download is billed. */}
+                    <View style={styles.thumbnail}>
+                        <Ionicons
+                            name={getPlaceIcon(restaurant.types)}
+                            size={THUMBNAIL_ICON_SIZE}
+                            color={COLORS.PRIMARY_STRONG}
+                        />
+                    </View>
                     <View testID="rank-badge" style={[styles.rankBadge, isSelected && styles.rankBadgeSelected]}>
                         <Text allowFontScaling={false} style={[styles.rankText, isSelected && styles.rankTextSelected]}>
                             {rank}
@@ -147,7 +147,9 @@ const styles = StyleSheet.create({
         width: THUMBNAIL_SIZE,
         height: THUMBNAIL_SIZE,
         borderRadius: BORDER_RADIUS.LARGE,
-        backgroundColor: COLORS.BACKGROUND,
+        backgroundColor: COLORS.PRIMARY_LIGHT,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     rankBadge: {
         position: 'absolute',

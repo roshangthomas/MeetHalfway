@@ -13,7 +13,7 @@ This document outlines planned enhancements and performance optimizations for Me
 - [High Priority](#high-priority)
   - [1. Distance Matrix API Integration](#1-distance-matrix-api-integration) — done
   - [2. API Response Caching](#2-api-response-caching) — done (in the API client)
-  - [3. Image Caching & Optimization](#3-image-caching--optimization) — mostly done
+  - [3. Image Caching & Optimization](#3-image-caching--optimization) — done
   - [4. Consolidate API Client](#4-consolidate-api-client) — done
 - [Medium Priority](#medium-priority)
   - [5. Skeleton Loading States](#5-skeleton-loading-states) — open
@@ -211,9 +211,9 @@ export const usePlacePredictions = (input: string) => {
 
 ### 3. Image Caching & Optimization
 
-**Status: Mostly done (2026-11).** `ResultRow` and `ImageCarousel` use `expo-image` with `cachePolicy="disk"` and the bundled placeholder, and the carousel renders photos lazily as you page.
+**Status: Done (2026-12).** `ImageCarousel` uses `expo-image` with `cachePolicy="disk"` and the bundled placeholder, and requests each photo only when the user reaches it. `ResultRow` shows a category icon, so the results list downloads no photos.
 
-Smaller thumbnails are **still open**. Photos come from Places API (New) via `buildPhotoUrl(photoName, maxWidthPx = 800)` in `src/utils/photos.ts`, not the legacy `place/photo` endpoint shown below. The 76pt list thumbnails use the same 800 px URL as the detail hero. Fixing this means keeping the photo resource names on the venue, or building a second, smaller URL for rows.
+Photos come from Places API (New) via `buildPhotoUrl(photoName, maxWidthPx = 800)` in `src/utils/photos.ts`, not the legacy `place/photo` endpoint shown below.
 
 `RestaurantList.tsx` and `location.ts`, referenced below, no longer exist.
 
@@ -1068,7 +1068,7 @@ New items from the remediation's known limitations (see [TECHNICAL_DOCUMENTATION
 |------------|--------|--------|----------------|------------------|
 | Distance Matrix API | 🔥🔥🔥 | Medium | **10** | Done |
 | API Response Caching | 🔥🔥🔥 | Medium | **9** | Done (API client cache) |
-| Image Caching | 🔥🔥 | Low | **8** | Done; smaller thumbnails open |
+| Image Caching | 🔥🔥 | Low | **8** | Done |
 | Skeleton Loading | 🔥🔥 | Medium | **7** | Open (detail screen) |
 | Consolidate API Client | 🔥 | Low | **7** | Done |
 | Global State (Zustand) | 🔥🔥 | Medium | **6** | Open |
