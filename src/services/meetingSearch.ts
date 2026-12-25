@@ -1,20 +1,21 @@
 import { throwIfAborted } from '../api/apiErrors';
 import { ERROR_MESSAGES } from '../constants/messages';
-import { MAX_RESULTS, SEARCH_RADIUS } from '../constants/map';
+import { SEARCH_RADIUS } from '../constants/map';
 import { Location, Participant, PlaceCategory, PlaceSummary, Restaurant, TravelMode } from '../types';
 import { isAppError, isCancellation, toUserMessage } from '../utils/errors';
 import { haversineDistance } from '../utils/geo';
 import { logger } from '../utils/logger';
 import { getBatchTravelInfo } from './distanceMatrix';
 import { resolveLocation, reverseGeocodeAreaName } from './geocoding';
-import { calculateRoadMidpoint, findPracticalMidpoint } from './midpoint';
+import { calculateRoadMidpoint } from './midpoint';
 import { searchNearbyPlaces } from './placesSearch';
 import { scoreVenue } from './scoring';
 
-/** Venues measured with Distance Matrix; trimmed by distance from the center first. */
-const MAX_TRAVEL_CANDIDATES = 40;
-/** Main search radii: start at the default and widen only while nothing is found. */
-const VENUE_SEARCH_RADII = SEARCH_RADIUS.EXPANDED.filter((radius) => radius >= SEARCH_RADIUS.DEFAULT);
+/**
+ * Venues measured with Distance Matrix, nearest the center first. Each costs one billed element
+ * per participant, and every result shown is one of them.
+ */
+const MAX_TRAVEL_CANDIDATES = 10;
 const USER_NAME = 'You';
 
 export interface MeetingSearchInput {
@@ -59,7 +60,7 @@ async function resolveParticipants(input: MeetingSearchInput, signal?: AbortSign
 }
 
 async function findVenues(center: Location, categories: PlaceCategory[], signal?: AbortSignal): Promise<PlaceSummary[]> {
-    for (const radiusMeters of VENUE_SEARCH_RADII) {
+    for (const radiusMeters of SEARCH_RADIUS.EXPANDED) {
         const venues = await searchNearbyPlaces({ center, radiusMeters, categories, signal });
         if (venues.length > 0) {
             return venues;
@@ -90,8 +91,7 @@ async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSi
     throwIfAborted(signal);
     emit({ step: 'route', totalDurationMinutes: route.totalDurationMinutes, routeSegments: route.routeSegments });
 
-    const searchCenter = await findPracticalMidpoint(locations, route.midpoint, travelMode, categories, signal);
-    throwIfAborted(signal);
+    const searchCenter = route.midpoint;
 
     // The area name is decorative: look it up alongside the venue search and never fail on it.
     const areaAnnounced = reverseGeocodeAreaName(searchCenter, signal).then((areaName) =>
@@ -118,8 +118,7 @@ async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSi
             const venueTravel = travel[index] ?? [];
             return { ...venue, travel: venueTravel, ...scoreVenue(venueTravel, venue.rating) };
         })
-        .sort((a, b) => b.score - a.score)
-        .slice(0, MAX_RESULTS.RESTAURANTS);
+        .sort((a, b) => b.score - a.score);
 
     return { kind: 'results', restaurants, participants, searchCenter };
 }

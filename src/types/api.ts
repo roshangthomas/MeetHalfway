@@ -172,9 +172,18 @@ export interface PlacesNearbyResponse {
     places?: PlaceResource[];
 }
 
+/** A prediction's text split into the place's name and the area it is in. */
+export interface AutocompleteStructuredFormat {
+    mainText: LocalizedText;
+    secondaryText?: LocalizedText;
+}
+
 export interface AutocompletePlacePrediction {
     placeId: string;
     text: LocalizedText;
+    structuredFormat?: AutocompleteStructuredFormat;
+    /** Straight-line distance from the request's `origin`; absent without one. */
+    distanceMeters?: number;
 }
 
 export interface PlacesAutocompleteResponse {
@@ -211,10 +220,17 @@ export const isPlaceResource = (value: unknown): value is PlaceResource =>
 export const isPlacesNearbyResponse = (value: unknown): value is PlacesNearbyResponse =>
     isRecord(value) && isOptional(value.places, (v): v is PlaceResource[] => isArrayOf(v, isPlaceResource));
 
+const isStructuredFormat = (value: unknown): value is AutocompleteStructuredFormat =>
+    isRecord(value) && isLocalizedText(value.mainText) && isOptional(value.secondaryText, isLocalizedText);
+
 const isAutocompleteSuggestion = (value: unknown): value is { placePrediction?: AutocompletePlacePrediction } =>
     isRecord(value) &&
     isOptional(value.placePrediction, (v): v is AutocompletePlacePrediction =>
-        isRecord(v) && isString(v.placeId) && isLocalizedText(v.text));
+        isRecord(v) &&
+        isString(v.placeId) &&
+        isLocalizedText(v.text) &&
+        isOptional(v.structuredFormat, isStructuredFormat) &&
+        isOptional(v.distanceMeters, isNumber));
 
 export const isPlacesAutocompleteResponse = (value: unknown): value is PlacesAutocompleteResponse =>
     isRecord(value) &&
@@ -227,6 +243,13 @@ export const isPlacesAutocompleteResponse = (value: unknown): value is PlacesAut
 
 /** One autocomplete row: the text to show and the place it resolves to. */
 export interface PlacePrediction {
+    /** The whole address on one line; what the field shows once the row is picked. */
     description: string;
     place_id: string;
+    /** First line of the row: the place's name or street address. */
+    mainText: string;
+    /** Second line: the area it is in. Null when Google sends no split. */
+    secondaryText: string | null;
+    /** Straight-line distance from the user. Null when the user's location is unknown. */
+    distanceMeters: number | null;
 }

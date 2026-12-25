@@ -1,15 +1,11 @@
 import { CACHE_TTL, ENDPOINTS, googleMapsClient } from '../api/client';
 import { isFatalApiError } from '../api/apiErrors';
-import { MAX_RESULTS, SEARCH_RADIUS } from '../constants/map';
-import { Location, PlaceCategory, TravelMode } from '../types';
+import { Location, TravelMode } from '../types';
 import { DirectionsLeg, DirectionsStep, isDirectionsResponse, LatLngLiteral } from '../types/api';
 import { isAppError } from '../utils/errors';
 import { haversineDistance } from '../utils/geo';
 import { logger } from '../utils/logger';
 import { decodePolyline, pointAlongPath, splitPathAt } from '../utils/polyline';
-import { getBatchTravelInfo } from './distanceMatrix';
-import { searchNearbyPlaces } from './placesSearch';
-import { scoreVenue } from './scoring';
 
 const SECONDS_PER_MINUTE = 60;
 /** Endpoints closer than this are treated as the same place (no route needed). */
@@ -120,55 +116,5 @@ export async function calculateRoadMidpoint(
         }
         logger.warn(`Road midpoint unavailable (${isAppError(error) ? error.code : 'UNKNOWN'}); using the centroid`);
         return centroidRoute(locations);
-    }
-}
-
-/**
- * Moves the meeting point onto a real venue near `start`: the nearby venue (of the user's
- * categories) with the best complete travel data. Venues with unknown travel never win; when
- * nothing qualifies, or on a transient failure, `start` is returned.
- */
-export async function findPracticalMidpoint(
-    locations: Location[],
-    start: Location,
-    mode: TravelMode,
-    categories: PlaceCategory[],
-    signal?: AbortSignal
-): Promise<Location> {
-    try {
-        let venues: Awaited<ReturnType<typeof searchNearbyPlaces>> = [];
-        for (const radiusMeters of SEARCH_RADIUS.EXPANDED) {
-            venues = await searchNearbyPlaces({ center: start, radiusMeters, categories, signal });
-            if (venues.length > 0) {
-                break;
-            }
-        }
-        if (venues.length === 0) {
-            return start;
-        }
-
-        const distanceFromStart = (venue: Location) =>
-            haversineDistance(start.latitude, start.longitude, venue.latitude, venue.longitude);
-        const candidates = [...venues]
-            .sort((a, b) => distanceFromStart(a) - distanceFromStart(b))
-            .slice(0, MAX_RESULTS.VENUES_FOR_MIDPOINT);
-        const travel = await getBatchTravelInfo(locations, candidates, mode, { signal });
-
-        let best: Location = start;
-        let bestScore = -Infinity;
-        for (const [index, venue] of candidates.entries()) {
-            const result = scoreVenue(travel[index] ?? [], venue.rating);
-            if (result.maxTimeDifference !== null && result.score > bestScore) {
-                best = { latitude: venue.latitude, longitude: venue.longitude };
-                bestScore = result.score;
-            }
-        }
-        return best;
-    } catch (error) {
-        if (isFatalApiError(error)) {
-            throw error;
-        }
-        logger.warn(`Practical midpoint unavailable (${isAppError(error) ? error.code : 'UNKNOWN'}); using the route midpoint`);
-        return start;
     }
 }

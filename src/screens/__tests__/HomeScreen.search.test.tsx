@@ -5,6 +5,7 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { HomeScreen } from '../HomeScreen';
+import { getPlacePredictions } from '../../services/autocomplete';
 import { searchMeetingPlaces, type MeetingSearchResult, type SearchProgress } from '../../services/meetingSearch';
 import type { RootStackParamList } from '../../types';
 import { withSafeArea } from '../../test-utils/safeArea';
@@ -26,6 +27,7 @@ jest.mock('../../hooks/useUserLocation', () => ({
 }));
 
 const mockSearch = jest.mocked(searchMeetingPlaces);
+const mockGetPlacePredictions = jest.mocked(getPlacePredictions);
 
 interface PendingSearch {
     signal: AbortSignal | undefined;
@@ -70,10 +72,15 @@ const renderHome = () =>
     );
 
 const findButton = () => screen.getByRole('button', { name: 'Find the middle' });
-const addressField = (name: string) => screen.getByLabelText(`${name}, Enter location...`);
+/** A person's row on the sheet: "Them, Add location" or "Them, <address>". */
+const personRow = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, `) });
+const addressField = (name: string) => screen.getByLabelText(`Address for ${name}`);
 
+/** Opens the person's address search, types an address without picking a suggestion, and taps Done. */
 const enterAddress = async (name: string, address: string) => {
+    await fireEvent.press(personRow(name));
     await fireEvent.changeText(addressField(name), address);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
 };
 
 beforeEach(() => {
@@ -111,8 +118,77 @@ describe('HomeScreen search setup', () => {
 
         await fireEvent.press(screen.getByRole('button', { name: 'Remove Person 2' }));
 
-        expect(addressField('Them').props.value).toBe('Berkeley, CA');
+        expect(screen.getByRole('button', { name: 'Them, Berkeley, CA' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    });
+});
+
+describe('HomeScreen address search', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('should show an empty person as Add location', async () => {
+        await renderHome();
+
+        expect(await screen.findByRole('button', { name: 'Them, Add location' })).toBeTruthy();
+        expect(screen.getByText('Add location')).toBeTruthy();
+    });
+
+    it('should swap the sheet for the address search, and back on Done', async () => {
+        await renderHome();
+
+        await fireEvent.press(personRow('Them'));
+
+        expect(addressField('Them')).toBeTruthy();
+        expect(screen.getByText('Type a street address, a business or a landmark.')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Find the middle' })).toBeNull();
+        expect(screen.queryByText('Where are you two meeting?')).toBeNull();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+
+        expect(screen.queryByLabelText('Address for Them')).toBeNull();
+        expect(findButton()).toBeTruthy();
+    });
+
+    it('should fill the person’s row with a picked suggestion and close the search', async () => {
+        mockGetPlacePredictions.mockResolvedValueOnce([
+            {
+                place_id: 'lake-merritt',
+                description: 'Lake Merritt, Oakland, CA, USA',
+                mainText: 'Lake Merritt',
+                secondaryText: 'Oakland, CA, USA',
+                distanceMeters: null,
+            },
+        ]);
+        await renderHome();
+        await fireEvent.press(personRow('Them'));
+
+        await fireEvent.changeText(addressField('Them'), 'Lake Mer');
+        await fireEvent.press(await screen.findByText('Lake Merritt'));
+
+        expect(screen.queryByLabelText('Address for Them')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Them, Lake Merritt, Oakland, CA, USA' })).toBeTruthy();
+        expect(findButton().props.accessibilityState).toEqual({ disabled: false });
+    });
+
+    it('should close the address search with the Android back button instead of leaving the app', async () => {
+        const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+        jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+            handlers.push(handler);
+            return { remove: jest.fn() };
+        });
+        await renderHome();
+        const listenersBefore = handlers.length;
+
+        await fireEvent.press(personRow('Them'));
+
+        expect(handlers).toHaveLength(listenersBefore + 1);
+        await act(async () => {
+            expect(handlers[handlers.length - 1]({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
+        });
+        expect(screen.queryByLabelText('Address for Them')).toBeNull();
+        expect(findButton()).toBeTruthy();
     });
 });
 

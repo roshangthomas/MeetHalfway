@@ -3,7 +3,8 @@ import { createAppError } from '../../api/apiErrors';
 import { ERROR_MESSAGES } from '../../constants';
 import { MeetingSearchInput, searchMeetingPlaces } from '../meetingSearch';
 import { installFakeGoogle, RecordedCall } from '../__testUtils__/fakeGoogle';
-import { createWorld, FAIR, NEAR_USER, THEM, USER, venueAt } from '../__testUtils__/meetingWorld';
+import { calculateMidpoint } from '../midpoint';
+import { ADDRESSES, createWorld, FAIR, NEAR_USER, ROAD_MIDPOINT, THEM, USER, venueAt } from '../__testUtils__/meetingWorld';
 
 jest.mock('../../api/client', () => ({
     ...jest.requireActual<typeof import('../../api/client')>('../../api/client'),
@@ -58,7 +59,7 @@ describe('searchMeetingPlaces', () => {
         const result = await searchMeetingPlaces(input());
 
         if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
-        expect(result.searchCenter).toEqual(FAIR.location);
+        expect(result.searchCenter).toEqual(ROAD_MIDPOINT);
         const lastNearby = nearbyCalls(calls).at(-1);
         expect(lastNearby?.payload).toMatchObject({ locationRestriction: { circle: { center: result.searchCenter } } });
     });
@@ -73,16 +74,49 @@ describe('searchMeetingPlaces', () => {
         expect(last.maxTimeDifference).toBeNull();
     });
 
-    it('should measure travel only to the 40 venues nearest the center and return at most 20', async () => {
-        const venues = Array.from({ length: 45 }, (_, i) => venueAt(`v${i}`, 37.835 + i / 10000));
+    it('should measure travel only to the 10 venues nearest the center', async () => {
+        const venues = Array.from({ length: 20 }, (_, i) => venueAt(`v${i}`, 37.835 + i / 10000));
         const calls = installFakeGoogle(createWorld({ venues }));
         const result = await searchMeetingPlaces(input());
 
         if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
-        expect(result.restaurants).toHaveLength(20);
         const measured = calls.filter((c) => c.path === '/distancematrix/json').flatMap(matrixDestinations);
-        const farthest = venues.slice(40).map((v) => `${v.location.latitude},${v.location.longitude}`);
-        expect(measured.some((destination) => farthest.includes(destination))).toBe(false);
+        const nearest = venues.slice(0, 10).map((v) => `${v.location.latitude},${v.location.longitude}`);
+        expect([...measured].sort()).toEqual([...nearest].sort());
+        expect(result.restaurants.map((r) => r.id).sort()).toEqual(venues.slice(0, 10).map((v) => v.id).sort());
+    });
+
+    it.each([
+        ['two people', [other('Berkeley')]],
+        ['three people', [other('Berkeley', 'Them 1'), other('Emeryville', 'Them 2')]],
+    ])('should search for venues and travel times only once for %s', async (_group, others) => {
+        const calls = installFakeGoogle(createWorld());
+        await searchMeetingPlaces(input({ others }));
+
+        expect(nearbyCalls(calls)).toHaveLength(1);
+        expect(calls.filter((c) => c.path === '/distancematrix/json')).toHaveLength(1);
+    });
+
+    it('should search around the centroid of three people', async () => {
+        installFakeGoogle(createWorld());
+        const result = await searchMeetingPlaces(input({ others: [other('Berkeley', 'Them 1'), other('Emeryville', 'Them 2')] }));
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.searchCenter).toEqual(calculateMidpoint([USER, THEM, ADDRESSES.Emeryville]));
+    });
+
+    it('should search once around the centroid when no route is found between two people', async () => {
+        const world = createWorld();
+        const calls = installFakeGoogle({
+            ...world,
+            legacy: (endpoint, params) =>
+                endpoint === '/directions/json' ? { status: 'ZERO_RESULTS', routes: [] } : world.legacy(endpoint, params),
+        });
+        const result = await searchMeetingPlaces(input());
+
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        expect(result.searchCenter).toEqual(calculateMidpoint([USER, THEM]));
+        expect(nearbyCalls(calls)).toHaveLength(1);
     });
 
     it('should resolve a selected prediction with its session token', async () => {
@@ -133,34 +167,13 @@ describe('searchMeetingPlaces', () => {
         await expect(searchMeetingPlaces(input())).resolves.toEqual({ kind: 'error', message: ERROR_MESSAGES.NETWORK_ERROR });
     });
 
-    it('should keep results with unknown travel when only some Distance Matrix requests fail', async () => {
-        const venues = Array.from({ length: 40 }, (_, i) => venueAt(`v${i}`, 37.835 + i / 10000));
-        const world = createWorld({ venues });
-        installFakeGoogle({
-            ...world,
-            legacy: (endpoint, params) => {
-                // The search measures 40 venues for 2 people in two requests of 25 and 15.
-                if (endpoint === '/distancematrix/json' && String(params.destinations).split('|').length === 25) {
-                    throw createAppError('TIMEOUT');
-                }
-                return world.legacy(endpoint, params);
-            },
-        });
-        const result = await searchMeetingPlaces(input());
-
-        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
-        expect(result.restaurants.some((r) => r.maxTimeDifference === null)).toBe(true);
-        expect(result.restaurants.some((r) => r.maxTimeDifference !== null)).toBe(true);
-    });
-
     it('should return empty only after every radius succeeded with nothing', async () => {
         const calls = installFakeGoogle({ ...createWorld(), placesPost: () => ({}) });
         const result = await searchMeetingPlaces(input());
 
         expect(result).toEqual({ kind: 'empty', message: ERROR_MESSAGES.NO_PLACES_FOUND });
-        // 9 radii around the route midpoint (practical midpoint), then 8 around the search center.
+        // Two people search once, around the route midpoint, from the default radius outwards.
         expect(nearbyCalls(calls).map((call) => radiusOf(call.payload))).toEqual([
-            500, 1500, 3000, 5000, 10000, 15000, 20000, 25000, 30000,
             1500, 3000, 5000, 10000, 15000, 20000, 25000, 30000,
         ]);
     });

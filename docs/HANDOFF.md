@@ -101,7 +101,6 @@ Follow the per-screen checklist in [TESTING.md](TESTING.md). These items are the
 ## Still open
 
 - **Dev client:** `npm run build:dev` won't produce a working development client until `expo-dev-client` is added. The EAS `development` profile sets `developmentClient: true`. It needs a new dependency, so it was left for a decision.
-- **Search size:** one Nearby Search returns at most 20 places, shared across all selected place types. As a result, `MAX_TRAVEL_CANDIDATES` (40) in `src/services/meetingSearch.ts` has no effect.
 - **Detail errors:** in the rare case that place details return a 404, the detail screen shows wording meant for address entry.
 - **Legacy APIs and the embedded key:** Directions and Distance Matrix are still the legacy Google APIs. The next steps would be to:
   - move them to the Routes API;

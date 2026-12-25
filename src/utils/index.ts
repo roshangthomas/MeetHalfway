@@ -25,6 +25,7 @@ export {
 export { generateSessionToken } from './sessionToken';
 export { buildPhotoUrl } from './photos';
 export { haversineDistance } from './geo';
+export { deviceUsesMiles, formatDistance, localeUsesMiles, type FormattedDistance } from './distance';
 export { getFairnessLevel } from './fairness';
 export { sortRestaurants, filterRestaurants, type RestaurantFilters } from './sortRestaurants';
 export { decodePolyline } from './polyline';

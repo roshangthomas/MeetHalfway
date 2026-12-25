@@ -3,9 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BORDER_RADIUS, COLORS, HOME_COPY, MIN_TOUCH_TARGET, SEARCH_COPY, SPACING, TYPE_SCALE } from '../../constants';
 import type { ParticipantEntry } from '../../hooks';
-import type { Location } from '../../types';
 import { participantLabel } from '../../utils';
-import { LocationInput } from '../LocationInput';
 import { participantColor } from '../map';
 
 const DOT_SIZE = 18;
@@ -20,8 +18,10 @@ const DIVIDER_INSET_LEFT = ROW_PADDING_HORIZONTAL + DOT_SIZE + ROW_GAP;
 const CONNECTOR_LEFT = ROW_PADDING_HORIZONTAL + DOT_SIZE / 2 - CONNECTOR_DOT / 2;
 const CONNECTOR_HEIGHT = 3 * CONNECTOR_DOT + 2 * CONNECTOR_GAP;
 const REMOVE_ICON_SIZE = 22;
+const PRESSED_OPACITY = 0.6;
 
-const Dot = ({ index }: { index: number }) => {
+/** A person's colour dot, matching their pin on the map. `index` 0 is the user. */
+export const ParticipantDot = ({ index }: { index: number }) => {
     const colorStyle = useMemo(() => ({ backgroundColor: participantColor(index) }), [index]);
     return <View style={[styles.dot, colorStyle]} />;
 };
@@ -44,8 +44,7 @@ interface ParticipantRowProps {
     position: number;
     participantCount: number;
     canRemove: boolean;
-    userLocation: Location | null;
-    onUpdate: (id: string, patch: Partial<ParticipantEntry>) => void;
+    onEdit: (id: string) => void;
     onRemove: (id: string) => void;
 }
 
@@ -54,42 +53,37 @@ const ParticipantRow = React.memo(function ParticipantRow({
     position,
     participantCount,
     canRemove,
-    userLocation,
-    onUpdate,
+    onEdit,
     onRemove,
 }: ParticipantRowProps) {
-    const { id } = participant;
+    const { id, address } = participant;
     const name = participantLabel(position, participantCount);
-    const handleChangeText = useCallback(
-        (address: string) => onUpdate(id, { address, placeId: null, sessionToken: null }),
-        [onUpdate, id],
-    );
-    const handlePlaceSelected = useCallback(
-        (placeId: string, address: string, sessionToken: string) => onUpdate(id, { placeId, address, sessionToken }),
-        [onUpdate, id],
-    );
+    const hasAddress = address.trim().length > 0;
+    const handleEdit = useCallback(() => onEdit(id), [onEdit, id]);
     const handleRemove = useCallback(() => onRemove(id), [onRemove, id]);
-    // Earlier rows draw above later ones so an open prediction list isn't hidden.
-    const layerStyle = useMemo(() => ({ zIndex: participantCount - position }), [participantCount, position]);
 
+    // The remove button sits beside the row's button, not inside it: VoiceOver can't
+    // reach a button nested in another.
     return (
-        <View style={[styles.row, layerStyle]}>
-            <Dot index={position} />
-            <View style={styles.rowText}>
-                <Text style={styles.label}>{name}</Text>
-                <LocationInput
-                    value={participant.address}
-                    onChangeText={handleChangeText}
-                    onPlaceSelected={handlePlaceSelected}
-                    placeholder={HOME_COPY.ENTER_LOCATION}
-                    userLocation={userLocation}
-                    accessibilityLabel={`${name}, ${HOME_COPY.ENTER_LOCATION}`}
-                    variant="inline"
-                />
-            </View>
+        <View style={styles.participantRow}>
+            <Pressable
+                style={({ pressed }) => [styles.row, styles.rowButton, pressed && styles.pressed]}
+                onPress={handleEdit}
+                accessibilityRole="button"
+                accessibilityLabel={HOME_COPY.personRowLabel(name, hasAddress ? address : HOME_COPY.ADD_LOCATION)}
+                accessibilityHint={HOME_COPY.EDIT_LOCATION_HINT}
+            >
+                <ParticipantDot index={position} />
+                <View style={styles.rowText}>
+                    <Text style={styles.label}>{name}</Text>
+                    <Text style={hasAddress ? styles.value : styles.placeholder} numberOfLines={1} ellipsizeMode="tail">
+                        {hasAddress ? address : HOME_COPY.ADD_LOCATION}
+                    </Text>
+                </View>
+            </Pressable>
             {canRemove && (
                 <Pressable
-                    style={styles.remove}
+                    style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
                     onPress={handleRemove}
                     accessibilityRole="button"
                     accessibilityLabel={HOME_COPY.removePerson(name)}
@@ -106,18 +100,17 @@ interface RouteBlockProps {
     userAddress: string;
     onChangeLocation: () => void;
     participants: ParticipantEntry[];
-    userLocation: Location | null;
-    onUpdateParticipant: (id: string, patch: Partial<ParticipantEntry>) => void;
+    /** Opens the address search for one person. */
+    onEditParticipant: (id: string) => void;
     onRemoveParticipant: (id: string) => void;
 }
 
-/** "You" row plus one address row per other person, joined by a dotted connector. */
+/** "You" row plus one row per other person, joined by a dotted connector. Each row opens a picker. */
 export const RouteBlock = React.memo(function RouteBlock({
     userAddress,
     onChangeLocation,
     participants,
-    userLocation,
-    onUpdateParticipant,
+    onEditParticipant,
     onRemoveParticipant,
 }: RouteBlockProps) {
     const participantCount = participants.length + 1;
@@ -125,13 +118,13 @@ export const RouteBlock = React.memo(function RouteBlock({
     return (
         <View style={styles.block}>
             <Pressable
-                style={[styles.row, styles.userRow]}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                 onPress={onChangeLocation}
                 accessibilityRole="button"
                 accessibilityLabel={HOME_COPY.changeLabel(userAddress)}
                 accessibilityHint={HOME_COPY.CHANGE_HINT}
             >
-                <Dot index={0} />
+                <ParticipantDot index={0} />
                 <View style={styles.rowText}>
                     <Text style={styles.label}>{SEARCH_COPY.YOU}</Text>
                     <Text style={styles.value} numberOfLines={1} ellipsizeMode="tail">
@@ -148,8 +141,7 @@ export const RouteBlock = React.memo(function RouteBlock({
                         position={index + 1}
                         participantCount={participantCount}
                         canRemove={participants.length > 1}
-                        userLocation={userLocation}
-                        onUpdate={onUpdateParticipant}
+                        onEdit={onEditParticipant}
                         onRemove={onRemoveParticipant}
                     />
                 </React.Fragment>
@@ -170,8 +162,15 @@ const styles = StyleSheet.create({
         paddingVertical: ROW_PADDING_VERTICAL,
         paddingHorizontal: ROW_PADDING_HORIZONTAL,
     },
-    userRow: {
-        zIndex: 0,
+    participantRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    rowButton: {
+        flex: 1,
+    },
+    pressed: {
+        opacity: PRESSED_OPACITY,
     },
     dot: {
         width: DOT_SIZE,
@@ -192,6 +191,11 @@ const styles = StyleSheet.create({
         fontSize: TYPE_SCALE.NAME,
         fontWeight: '500',
         color: COLORS.TEXT,
+    },
+    placeholder: {
+        fontSize: TYPE_SCALE.NAME,
+        fontWeight: '500',
+        color: COLORS.PRIMARY_TEXT,
     },
     change: {
         fontSize: TYPE_SCALE.SECONDARY,
@@ -222,8 +226,7 @@ const styles = StyleSheet.create({
     remove: {
         width: MIN_TOUCH_TARGET,
         height: MIN_TOUCH_TARGET,
-        marginVertical: -SPACING.SMALL,
-        marginRight: -SPACING.SMALL,
+        marginRight: SPACING.XS,
         alignItems: 'center',
         justifyContent: 'center',
     },
