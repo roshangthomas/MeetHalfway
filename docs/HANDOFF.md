@@ -110,4 +110,4 @@ Follow the per-screen checklist in [TESTING.md](TESTING.md). These items are the
 - **Unused env variable:** `EXPO_PUBLIC_APP_VARIANT` is set but unused.
 - **Lint scope:** `expo lint` only lints `src/`.
 - **Diagram:** `MeetHalfway_Architecture.excalidraw` predates this work and is out of date.
-- **Old PRs:** the older open PRs #10 and #3 were left untouched.
+- **Old PRs:** #10 and #3 were closed as superseded in December 2026; their branches are kept.
