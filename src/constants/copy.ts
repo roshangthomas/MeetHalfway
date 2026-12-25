@@ -110,6 +110,9 @@ export const RESULTS_COPY = {
     filtersWithCount: (count: number) => `Filters (${count})`,
     FILTERS_HINT: 'Opens rating, review and price filters',
     NO_FILTER_MATCHES: 'No restaurants match your current filters. Try adjusting your filters to see more results.',
+    SHOW_MORE: 'Show more',
+    SHOW_MORE_HINT: 'Adds more places near the middle and ranks them with these',
+    LOADING_MORE: 'Checking travel times…',
     /** Read before the place pinned above the list after its map pin is tapped. */
     SELECTED_PLACE: 'Selected place',
     BACK: 'Back',
@@ -121,6 +124,7 @@ export const RESULTS_COPY = {
     SHEET_HANDLE_HINT: 'Swipe up or down to show more or less of the list',
     reviewCount: (count: string) => `(${count})`,
     // Screen-reader wording.
+    a11yMoreReady: (count: number) => `Travel times ready for ${count} places`,
     a11yRank: (rank: number, name: string) => `${rank}. ${name}`,
     a11yRating: (rating: string) => `Rated ${rating}`,
     a11yReviews: (count: string) => (count === '1' ? '1 review' : `${count} reviews`),

@@ -70,6 +70,7 @@ npm ci
 - [ ] **Known risk:** at 90%, scroll to rows 6–10, drag the grabber to 54%, tap "Top rated": the list should show the new #1. The sheet library may hold the old scroll position.
 - [ ] Sort chips reorder rows and renumber pins; Filters opens above the sheet; applying updates the count, the chip label ("Filters (n)") and the pins; filtering everything out shows the message inside the sheet.
 - [ ] Each row shows an icon for its kind of place (fork and knife, cup, leaf, …), not a photo; the heart toggles without opening the row and stays saved after Detail → back and after a restart.
+- [ ] The search lists up to 5 places. *Show more* under the list adds up to 5 more, re-ranks rows and pins, and returns to the top; it disappears when there are no more. Offline, it shows an error, keeps the list, and works again once online.
 - [ ] The summary bar reads e.g. "Drive · Restaurants, Bars"; Back, Edit and the system back gesture return to Home with inputs kept.
 - [ ] Largest text size: rows grow without overlapping the heart; the summary bar and chips stay usable.
 

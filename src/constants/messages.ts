@@ -6,6 +6,7 @@ export const ERROR_MESSAGES = {
     PARTNER_LOCATION_INVALID: 'Unable to find that location. Please enter a valid address.',
     GEOCODING_FAILED: 'Failed to convert address to coordinates. Please enter a valid address.',
     RESTAURANT_SEARCH_FAILED: 'Failed to find meeting places. Please try again.',
+    MORE_PLACES_FAILED: "Couldn't load more places. Please try again.",
     NO_VENUES_FOUND: 'No venues found near the midpoint.',
     NO_PLACES_FOUND: 'No places found near the midpoint. Try different categories or locations.',
     NO_PLACES_FOUND_GENERIC: 'No places found. Try different categories or locations.',

@@ -1,7 +1,7 @@
 import { googleMapsClient, placesClient } from '../../api/client';
 import { createAppError } from '../../api/apiErrors';
 import { ERROR_MESSAGES } from '../../constants';
-import { MeetingSearchInput, searchMeetingPlaces } from '../meetingSearch';
+import { measureVenues, MeetingSearchInput, searchMeetingPlaces } from '../meetingSearch';
 import { installFakeGoogle, RecordedCall } from '../__testUtils__/fakeGoogle';
 import { calculateMidpoint } from '../midpoint';
 import { ADDRESSES, createWorld, FAIR, NEAR_USER, ROAD_MIDPOINT, THEM, USER, venueAt } from '../__testUtils__/meetingWorld';
@@ -74,16 +74,17 @@ describe('searchMeetingPlaces', () => {
         expect(last.maxTimeDifference).toBeNull();
     });
 
-    it('should measure travel only to the 10 venues nearest the center', async () => {
+    it('should measure travel only to the 5 venues nearest the center and hand back the rest in order', async () => {
         const venues = Array.from({ length: 20 }, (_, i) => venueAt(`v${i}`, 37.835 + i / 10000));
-        const calls = installFakeGoogle(createWorld({ venues }));
+        const calls = installFakeGoogle(createWorld({ venues: [...venues].reverse() }));
         const result = await searchMeetingPlaces(input());
 
         if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
         const measured = calls.filter((c) => c.path === '/distancematrix/json').flatMap(matrixDestinations);
-        const nearest = venues.slice(0, 10).map((v) => `${v.location.latitude},${v.location.longitude}`);
+        const nearest = venues.slice(0, 5).map((v) => `${v.location.latitude},${v.location.longitude}`);
         expect([...measured].sort()).toEqual([...nearest].sort());
-        expect(result.restaurants.map((r) => r.id).sort()).toEqual(venues.slice(0, 10).map((v) => v.id).sort());
+        expect(result.restaurants.map((r) => r.id).sort()).toEqual(venues.slice(0, 5).map((v) => v.id).sort());
+        expect(result.moreVenues.map((v) => v.id)).toEqual(venues.slice(5).map((v) => v.id));
     });
 
     it.each([
@@ -215,5 +216,38 @@ describe('searchMeetingPlaces', () => {
         const result = await searchMeetingPlaces(input());
         if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
         expect(result.restaurants.every((r) => Number.isFinite(r.score))).toBe(true);
+    });
+});
+
+describe('measureVenues', () => {
+    const search = async () => {
+        const venues = Array.from({ length: 8 }, (_, i) => venueAt(`v${i}`, 37.835 + i / 1000));
+        const calls = installFakeGoogle(createWorld({ venues }));
+        const result = await searchMeetingPlaces(input());
+        if (result.kind !== 'results') throw new Error(`expected results, got ${result.kind}`);
+        return { result, calls };
+    };
+
+    it('should measure and score the remaining venues without another venue search', async () => {
+        const { result, calls } = await search();
+
+        const more = await measureVenues(result.participants, result.moreVenues, 'driving');
+
+        expect(more.map((r) => r.id)).toEqual(['v5', 'v6', 'v7']);
+        expect(more[0]).toMatchObject({ maxTimeDifference: 10, averageTravelTime: 35 });
+        expect(more[0].travel.map((t) => t.minutes)).toEqual([40, 30]);
+        expect(nearbyCalls(calls)).toHaveLength(1);
+    });
+
+    it('should reject when no travel time could be looked up', async () => {
+        const { result } = await search();
+        installFakeGoogle({
+            ...createWorld(),
+            legacy: () => {
+                throw createAppError('NETWORK');
+            },
+        });
+
+        await expect(measureVenues(result.participants, result.moreVenues, 'driving')).rejects.toMatchObject({ code: 'NETWORK' });
     });
 });
