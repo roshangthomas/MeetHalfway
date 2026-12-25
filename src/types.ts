@@ -47,7 +47,6 @@ export interface PlaceDetails {
     openingHours: OpeningHours | null;
     isOpenNow: boolean | null;
     utcOffsetMinutes: number | null;
-    editorialSummary: string | null;
 }
 
 /** A venue with travel times and ranking, as the results and detail screens show it. */
@@ -64,7 +63,6 @@ export interface Restaurant extends PlaceSummary {
     phoneNumber?: string | null;
     openingHours?: OpeningHours | null;
     utcOffsetMinutes?: number | null;
-    editorialSummary?: string | null;
 }
 
 export type TravelMode = 'driving' | 'walking' | 'transit' | 'bicycling';

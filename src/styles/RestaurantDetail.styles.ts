@@ -70,13 +70,6 @@ export const styles = StyleSheet.create({
         color: COLORS.TEXT_SECONDARY,
     },
 
-    editorialSummary: {
-        fontSize: FONT_SIZES.MEDIUM,
-        color: COLORS.TEXT_SECONDARY,
-        lineHeight: BODY_LINE_HEIGHT,
-        marginBottom: SPACING.XS,
-    },
-
     divider: {
         height: 1,
         backgroundColor: COLORS.GRAY_LIGHT,

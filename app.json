@@ -4,7 +4,7 @@
     "slug": "whatshalfway",
     "version": "1.0.2",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/store/ios/AppIcon-1024.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/store/android/adaptive-foreground-1024.png",
         "backgroundColor": "#183E5F"
       },
       "package": "com.whatshalfway",

@@ -82,7 +82,6 @@ The November 2026 review produced a list of fixes and a redesign. Both are finis
 4. **EAS:**
    - Set `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` as an EAS environment variable, plus `GOOGLE_MAPS_ANDROID_API_KEY` if you created one. This is required, because `.env` is no longer uploaded.
    - Run `eas credentials -p android` and confirm that EAS holds the Play upload keystore. The old `build.gradle` signing config went away with the generated `android/` folder.
-5. **iOS icon:** the app still uses the 512 px `assets/icon.png`. A 1024×1024 icon in the new design is in [`assets/store/ios/AppIcon-1024.png`](../assets/store/ios/AppIcon-1024.png), with Android adaptive layers and store graphics alongside it (see [`assets/store/README.md`](../assets/store/README.md)). Point `app.json` at them to switch icons, or supply your own 1024 px icon.
 
 [TESTING.md](TESTING.md) covers the same setup in more detail.
 
@@ -101,7 +100,6 @@ Follow the per-screen checklist in [TESTING.md](TESTING.md). These items are the
 ## Still open
 
 - **Dev client:** `npm run build:dev` won't produce a working development client until `expo-dev-client` is added. The EAS `development` profile sets `developmentClient: true`. It needs a new dependency, so it was left for a decision.
-- **Detail errors:** in the rare case that place details return a 404, the detail screen shows wording meant for address entry.
 - **Legacy APIs and the embedded key:** Directions and Distance Matrix are still the legacy Google APIs. The next steps would be to:
   - move them to the Routes API;
   - put a server-side proxy in front of Google, so the API key is no longer embedded in the app.
