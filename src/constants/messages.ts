@@ -146,6 +146,8 @@ export const ACCESSIBILITY_LABELS = {
     MIN_REVIEWS_INPUT: 'Minimum number of reviews',
     CLOSE_FILTERS: 'Close filters',
     SAVE_PLACE: 'Save place',
+    PREVIOUS_PHOTO: 'Previous photo',
+    NEXT_PHOTO: 'Next photo',
     photoPosition: (position: number, count: number) => `Photo ${position} of ${count}`,
     /** "Rated 4.5 out of 5, 146 reviews"; pass null to leave the count out. */
     rating: (rating: string, reviewCount: number | null) => {

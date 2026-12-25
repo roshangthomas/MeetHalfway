@@ -61,6 +61,12 @@ describe('ResultRow', () => {
         expect(screen.getByText('You 14 min')).toBeTruthy();
     });
 
+    it('should show an icon for the kind of place instead of downloading its photo', async () => {
+        await renderRow();
+
+        expect(screen.getByTestId('icon-wine')).toBeOnTheScreen();
+    });
+
     it('should open the place when pressed', async () => {
         const onPress = jest.fn();
         await renderRow({ onPress });
