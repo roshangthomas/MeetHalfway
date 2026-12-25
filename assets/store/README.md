@@ -2,7 +2,7 @@
 
 The exported "icon B" set: a white pin where a blue route line and a purple route line meet, on navy (`#183E5F`). It also includes the store listing graphics.
 
-The app doesn't use these files yet. `app.json` still points at the older two-pin icon in `assets/icon.png` (512 px) and `assets/adaptive-icon.png`.
+`app.json` uses `ios/AppIcon-1024.png` as the app icon and `android/adaptive-foreground-1024.png` as the Android adaptive foreground, over the same navy as a background colour. The other files are for the store listings and source artwork.
 
 | File | Size | Use |
 |---|---|---|

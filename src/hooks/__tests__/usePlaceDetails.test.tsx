@@ -18,7 +18,6 @@ const DETAILS: PlaceDetails = {
     openingHours: { weekdayDescriptions: ['Monday: 9:00 AM – 5:00 PM'] },
     isOpenNow: false,
     utcOffsetMinutes: -480,
-    editorialSummary: 'Pour-over coffee.',
 };
 
 const RESTAURANT: Restaurant = {
@@ -163,11 +162,5 @@ describe('withPlaceDetails', () => {
 
     it('should keep the search result open state when the details omit it', () => {
         expect(withPlaceDetails(RESTAURANT, { ...DETAILS, isOpenNow: null }).isOpenNow).toBe(true);
-    });
-
-    it('should keep the search result summary when the details have none', () => {
-        const restaurant = { ...RESTAURANT, editorialSummary: 'From search.' };
-
-        expect(withPlaceDetails(restaurant, { ...DETAILS, editorialSummary: null }).editorialSummary).toBe('From search.');
     });
 });

@@ -1,5 +1,4 @@
 import React from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ImageCarousel } from '../ImageCarousel';
 
@@ -7,18 +6,10 @@ const mockImageProps = jest.fn();
 
 jest.mock('expo-image', () => {
     const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
-    const localPhoto = require('../../../assets/placeholder-restaurant.png');
     return {
-        Image: (props: { source: unknown; style: StyleProp<ViewStyle>; cachePolicy?: string }) => {
+        Image: (props: { source: string; cachePolicy?: string }) => {
             mockImageProps(props);
-            const { source, style } = props;
-            return (
-                <MockView
-                    testID="carousel-photo"
-                    nativeID={typeof source === 'string' && source !== localPhoto ? source : undefined}
-                    style={style}
-                />
-            );
+            return <MockView testID="carousel-photo" nativeID={props.source} />;
         },
     };
 });
@@ -53,7 +44,7 @@ async function scrollTo(offsetX: number) {
     });
 }
 
-const remotePhotos = () => screen.getAllByTestId('carousel-photo').map((image) => image.props.nativeID).filter(Boolean);
+const remotePhotos = () => screen.queryAllByTestId('carousel-photo').map((image) => image.props.nativeID);
 
 describe('ImageCarousel', () => {
     it('should load only the first photo until the user pages', async () => {
@@ -77,10 +68,10 @@ describe('ImageCarousel', () => {
         expect(mockImageProps).toHaveBeenCalledWith(expect.objectContaining({ source: PHOTOS[0], cachePolicy: 'disk' }));
     });
 
-    it('should show the placeholder when there are no photos', async () => {
-        await render(carousel({ photoUrls: [] }));
+    it("should show the place's icon when there are no photos", async () => {
+        await render(<ImageCarousel photoUrls={[]} placeholderIcon="leaf" isSaved={false} onToggleSave={jest.fn()} />);
 
-        expect(screen.getAllByTestId('carousel-photo')).toHaveLength(1);
+        expect(screen.getByTestId('icon-leaf')).toBeOnTheScreen();
         expect(remotePhotos()).toEqual([]);
     });
 
@@ -115,7 +106,7 @@ describe('ImageCarousel', () => {
 
             await layOut(200);
 
-            expect(screen.getAllByTestId('carousel-photo')[0]).toHaveStyle({ width: 200 });
+            expect(screen.getAllByTestId('carousel-page')[0]).toHaveStyle({ width: 200 });
         });
 
         it('should count pages by the measured width', async () => {

@@ -65,7 +65,6 @@ const DETAILS: PlaceDetails = {
     openingHours: { weekdayDescriptions: WEEK },
     isOpenNow: false,
     utcOffsetMinutes: VENUE_UTC_OFFSET,
-    editorialSummary: 'Pour-over coffee.',
 };
 
 const RESTAURANT: Restaurant = {

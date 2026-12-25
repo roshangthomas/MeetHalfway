@@ -1,5 +1,7 @@
 import { CACHE_TTL, placesClient } from '../../api/client';
 import { validated } from '../__testUtils__/googleClientMock';
+import { createAppError } from '../../api/apiErrors';
+import { ERROR_MESSAGES } from '../../constants/messages';
 import { getPlaceDetails } from '../placeDetails';
 
 jest.mock('../../api/client', () => ({
@@ -40,7 +42,6 @@ describe('getPlaceDetails', () => {
                 'regularOpeningHours.weekdayDescriptions',
                 'currentOpeningHours.openNow',
                 'utcOffsetMinutes',
-                'editorialSummary',
             ].sort()
         );
     });
@@ -58,14 +59,12 @@ describe('getPlaceDetails', () => {
             regularOpeningHours: { weekdayDescriptions: WEEK },
             currentOpeningHours: { openNow: false },
             utcOffsetMinutes: -480,
-            editorialSummary: { text: 'Third-wave coffee.' },
         });
         await expect(getPlaceDetails('p1')).resolves.toEqual({
             phoneNumber: '(510) 555-0100',
             openingHours: { weekdayDescriptions: WEEK },
             isOpenNow: false,
             utcOffsetMinutes: -480,
-            editorialSummary: 'Third-wave coffee.',
         });
     });
 
@@ -76,7 +75,6 @@ describe('getPlaceDetails', () => {
             openingHours: null,
             isOpenNow: null,
             utcOffsetMinutes: null,
-            editorialSummary: null,
         });
     });
 
@@ -89,6 +87,20 @@ describe('getPlaceDetails', () => {
     it('should reject a malformed response with a server error', async () => {
         respond({ id: 'p1', utcOffsetMinutes: 'minus eight' });
         await expect(getPlaceDetails('p1')).rejects.toMatchObject({ code: 'SERVER' });
+    });
+
+    it('should say the place is no longer listed when Google does not know it', async () => {
+        mockGet.mockRejectedValue(createAppError('NOT_FOUND'));
+        await expect(getPlaceDetails('gone')).rejects.toMatchObject({
+            code: 'NOT_FOUND',
+            userMessage: ERROR_MESSAGES.PLACE_NOT_FOUND,
+        });
+    });
+
+    it('should pass other failures through unchanged', async () => {
+        const failure = createAppError('NETWORK');
+        mockGet.mockRejectedValue(failure);
+        await expect(getPlaceDetails('p1')).rejects.toBe(failure);
     });
 
     it('should pass the abort signal to the client', async () => {

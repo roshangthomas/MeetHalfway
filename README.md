@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" alt="MeetHalfway app icon" width="120" height="120">
+  <img src="assets/store/ios/AppIcon-1024.png" alt="MeetHalfway app icon" width="120" height="120">
 </p>
 
 <h1 align="center">MeetHalfway</h1>

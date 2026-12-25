@@ -12,14 +12,13 @@ import {
     useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { FontAwesome } from '@expo/vector-icons';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { ACCESSIBILITY_LABELS, BORDER_RADIUS, COLORS, MIN_TOUCH_TARGET, SPACING } from '../constants';
-import { hapticLight } from '../utils';
-
-const placeholderImage = require('../../assets/placeholder-restaurant.png');
+import { hapticLight, type PlaceIconName } from '../utils';
 
 const DEFAULT_HEIGHT = 220;
 const IMAGE_TRANSITION_MS = 200;
+const PLACEHOLDER_ICON_SIZE = 72;
 const DOT_SIZE = 6;
 const ACTIVE_DOT_SIZE = 7;
 const HEART_BUTTON_SIZE = 36;
@@ -33,6 +32,8 @@ const HEART_POP = { toValue: 1.3, speed: 50, bounciness: 12 } as const;
 interface ImageCarouselProps {
     photoUrls?: string[];
     photoUrl?: string;
+    /** Shown until a photo has loaded, and when there is none. */
+    placeholderIcon?: PlaceIconName;
     height?: number;
     /** Page width until the carousel has been laid out; the measured width is used after that. */
     width?: number;
@@ -44,6 +45,7 @@ interface ImageCarouselProps {
 export const ImageCarousel = React.memo<ImageCarouselProps>(({
     photoUrls,
     photoUrl,
+    placeholderIcon = 'location',
     height = DEFAULT_HEIGHT,
     width,
     isSaved,
@@ -119,8 +121,10 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
     }, [heartScale, onToggleSave]);
 
     const containerStyle = useMemo(() => [styles.container, { height }], [height]);
-    const photoStyle = useMemo(() => ({ width: pageWidth, height }), [pageWidth, height]);
+    const pageStyle = useMemo(() => [styles.page, { width: pageWidth, height }], [pageWidth, height]);
     const heartStyle = useMemo(() => ({ transform: [{ scale: heartScale }] }), [heartScale]);
+
+    const placeholder = <Ionicons name={placeholderIcon} size={PLACEHOLDER_ICON_SIZE} color={COLORS.PRIMARY_STRONG} />;
 
     return (
         <View testID="image-carousel" style={containerStyle} onLayout={handleLayout}>
@@ -137,23 +141,26 @@ export const ImageCarousel = React.memo<ImageCarouselProps>(({
                     onMomentumScrollEnd={handleScrollEnd}
                 >
                     {images.map((photo, index) => {
-                        // Offscreen pages keep their width without receiving a remote image source.
+                        // Each download is billed, so a page gets its photo only once the user reaches it.
                         const shouldLoad = index === 0 || index === currentIndex || visitedPhotos.has(photo);
                         return (
-                            <Image
-                                key={index}
-                                source={shouldLoad ? photo : placeholderImage}
-                                placeholder={placeholderImage}
-                                style={photoStyle}
-                                contentFit="cover"
-                                transition={IMAGE_TRANSITION_MS}
-                                cachePolicy="disk"
-                            />
+                            <View key={index} testID="carousel-page" style={pageStyle}>
+                                {placeholder}
+                                {shouldLoad && (
+                                    <Image
+                                        source={photo}
+                                        style={StyleSheet.absoluteFill}
+                                        contentFit="cover"
+                                        transition={IMAGE_TRANSITION_MS}
+                                        cachePolicy="disk"
+                                    />
+                                )}
+                            </View>
                         );
                     })}
                 </ScrollView>
             ) : (
-                <Image source={placeholderImage} style={photoStyle} contentFit="cover" transition={IMAGE_TRANSITION_MS} />
+                <View testID="carousel-page" style={pageStyle}>{placeholder}</View>
             )}
 
             {images.length > 1 && (
@@ -219,6 +226,11 @@ const styles = StyleSheet.create({
         borderRadius: BORDER_RADIUS.LARGE,
         overflow: 'hidden',
         backgroundColor: COLORS.GRAY_LIGHT,
+    },
+    page: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: COLORS.PRIMARY_LIGHT,
     },
     dots: {
         position: 'absolute',

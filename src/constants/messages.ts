@@ -18,6 +18,7 @@ export const ERROR_MESSAGES = {
     SEARCH_CANCELLED: 'The search was cancelled.',
     UNKNOWN_ERROR: 'Something went wrong. Please try again.',
     PLACE_DETAILS_FAILED: "Couldn't load this place's hours and phone number.",
+    PLACE_NOT_FOUND: 'Google no longer lists this place, so its hours and phone number aren\'t available. It may have closed.',
     DIRECTIONS_FAILED: 'Failed to calculate directions. Please try a different location or travel mode.',
     ROUTE_NOT_FOUND: 'No route found between locations. Please try a different location or travel mode.',
     LOCATION_TIMEOUT: 'Finding your location took too long. Try again or enter your location manually.',

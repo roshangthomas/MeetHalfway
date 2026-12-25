@@ -164,7 +164,6 @@ export interface PlaceResource {
     regularOpeningHours?: { weekdayDescriptions?: string[] };
     nationalPhoneNumber?: string;
     utcOffsetMinutes?: number;
-    editorialSummary?: LocalizedText;
 }
 
 /** Nearby Search returns `{}` (no `places` key) when nothing matched. */
@@ -214,8 +213,7 @@ export const isPlaceResource = (value: unknown): value is PlaceResource =>
     isOptional(value.regularOpeningHours, (v): v is { weekdayDescriptions?: string[] } =>
         isRecord(v) && isOptional(v.weekdayDescriptions, isStringArray)) &&
     isOptional(value.nationalPhoneNumber, isString) &&
-    isOptional(value.utcOffsetMinutes, isNumber) &&
-    isOptional(value.editorialSummary, isLocalizedText);
+    isOptional(value.utcOffsetMinutes, isNumber);
 
 export const isPlacesNearbyResponse = (value: unknown): value is PlacesNearbyResponse =>
     isRecord(value) && isOptional(value.places, (v): v is PlaceResource[] => isArrayOf(v, isPlaceResource));

@@ -12,7 +12,7 @@ import {
     SEARCH_COPY,
     TYPE_SCALE,
 } from '../constants';
-import { getSpecificType, renderPriceLevelText, toUserMessage } from '../utils';
+import { getPlaceIcon, getSpecificType, renderPriceLevelText, toUserMessage } from '../utils';
 import { RatingDisplay } from '../components/RatingDisplay';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -63,6 +63,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                     <ImageCarousel
                         key={place.id}
                         photoUrls={place.photoUrls}
+                        placeholderIcon={getPlaceIcon(place.types)}
                         height={HERO_HEIGHT}
                         width={screenWidth}
                         isSaved={savedIds.has(restaurant.id)}
@@ -100,10 +101,6 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({ 
                                 <Text style={styles.infoText}>{`${SEARCH_COPY.DETAIL_SEPARATOR}${specificType}`}</Text>
                             ) : null}
                         </View>
-
-                        {place.editorialSummary ? (
-                            <Text style={styles.editorialSummary}>{place.editorialSummary}</Text>
-                        ) : null}
 
                         <View style={styles.divider} />
 

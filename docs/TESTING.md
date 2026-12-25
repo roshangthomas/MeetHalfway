@@ -19,7 +19,6 @@ npm ci
 ### EAS
 - Rename the EAS environment variable to `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (and add `GOOGLE_MAPS_ANDROID_API_KEY` if you use one).
 - Run `eas credentials -p android` and confirm EAS holds the Play upload keystore. The old `build.gradle` signing config is gone now that `android/` is generated.
-- Use a 1024×1024 app icon for iOS. The current `assets/icon.png` is 512px; a 1024px icon in the new design is in `assets/store/ios/AppIcon-1024.png`.
 
 ## 2. Running the app
 - **Development build (recommended):** `npx expo run:ios` (needs Xcode) or `npx expo run:android` (needs Android Studio / SDK and JDK 17).
@@ -80,7 +79,7 @@ npm ci
 - [ ] The open/closed badge (outlined) matches reality.
 - [ ] Address opens Apple Maps on iOS and Google Maps on Android; Directions uses the chosen travel mode; Share includes the link once (iOS); Call works.
 - [ ] **Known risk (iOS):** cancelling the "Call …?" prompt shouldn't show a "couldn't start a phone call" alert.
-- [ ] The first photo loads on opening; each later one loads after a swipe or a tap on the arrows. The carousel pages without drift; dots update; the heart reads "Save place, selected".
+- [ ] The first photo loads on opening; each later one loads after a swipe or a tap on the arrows. Until a photo loads, and for a place with none, an icon for its kind of place shows. The carousel pages without drift; dots update; the heart reads "Save place, selected".
 
 ### Filter sheet
 - [ ] It reaches the bottom edge (Android gesture and 3-button navigation; iOS above the home indicator); the keyboard doesn't hide the reviews field.

@@ -45,7 +45,6 @@ export function withPlaceDetails(restaurant: Restaurant, details: PlaceDetails |
         phoneNumber: details.phoneNumber,
         openingHours: details.openingHours,
         utcOffsetMinutes: details.utcOffsetMinutes,
-        editorialSummary: details.editorialSummary ?? restaurant.editorialSummary ?? null,
         // Fetched after the search and cached no longer than search results, so prefer it;
         // keep the search's value when the details omit it.
         isOpenNow: details.isOpenNow ?? restaurant.isOpenNow,
