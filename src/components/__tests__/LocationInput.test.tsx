@@ -7,14 +7,27 @@ import { getPlacePredictions } from '../../services/autocomplete';
 import type { PlacePrediction } from '../../types/api';
 import type { Location } from '../../types';
 
+jest.mock('@expo/vector-icons', () => jest.requireActual('../../test-utils/vectorIcons'));
 jest.mock('../../services/autocomplete', () => ({ getPlacePredictions: jest.fn() }));
 
 const mockGetPlacePredictions = jest.mocked(getPlacePredictions);
 
 const DEBOUNCE_MS = 300;
 const HOME: Location = { latitude: 40.7128, longitude: -74.006 };
-const MAIN_STREET: PlacePrediction = { place_id: 'main-street', description: 'Main Street, Springfield' };
-const MAIN_SQUARE: PlacePrediction = { place_id: 'main-square', description: 'Main Square, Springfield' };
+const MAIN_STREET: PlacePrediction = {
+    place_id: 'main-street',
+    description: 'Main Street, Springfield',
+    mainText: 'Main Street',
+    secondaryText: 'Springfield',
+    distanceMeters: null,
+};
+const MAIN_SQUARE: PlacePrediction = {
+    place_id: 'main-square',
+    description: 'Main Square, Springfield',
+    mainText: 'Main Square',
+    secondaryText: 'Springfield',
+    distanceMeters: null,
+};
 
 function deferred<T>() {
     let resolve: (value: T) => void = () => undefined;
@@ -75,7 +88,8 @@ describe('LocationInput', () => {
 
         await typeAndWaitForDebounce('Main');
 
-        expect(await screen.findByText(MAIN_STREET.description)).toBeOnTheScreen();
+        expect(await screen.findByText(MAIN_STREET.mainText)).toBeOnTheScreen();
+        expect(screen.getByText(MAIN_STREET.secondaryText ?? '')).toBeOnTheScreen();
         expect(mockGetPlacePredictions).toHaveBeenCalledTimes(1);
         expect(mockGetPlacePredictions.mock.calls[0][0]).toBe('Main');
     });
@@ -86,13 +100,13 @@ describe('LocationInput', () => {
         await render(<Harness onPlaceSelected={onPlaceSelected} />);
         await typeAndWaitForDebounce('Main');
 
-        await fireEvent.press(await screen.findByText(MAIN_STREET.description));
+        await fireEvent.press(await screen.findByText(MAIN_STREET.mainText));
         await settle();
 
         expect(onPlaceSelected).toHaveBeenCalledTimes(1);
         expect(onPlaceSelected.mock.calls[0].slice(0, 2)).toEqual([MAIN_STREET.place_id, MAIN_STREET.description]);
         expect(input()).toHaveDisplayValue(MAIN_STREET.description);
-        expect(screen.queryByText(MAIN_STREET.description, { exact: true })).toBeNull();
+        expect(screen.queryByText(MAIN_STREET.mainText)).toBeNull();
         expect(mockGetPlacePredictions).toHaveBeenCalledTimes(1);
     });
 
@@ -102,15 +116,15 @@ describe('LocationInput', () => {
         mockGetPlacePredictions.mockReturnValueOnce(lateResponse.promise);
         const { rerender } = await render(<Harness />);
         await typeAndWaitForDebounce('Main');
-        await screen.findByText(MAIN_STREET.description);
+        await screen.findByText(MAIN_STREET.mainText);
 
         await typeAndWaitForDebounce('Main S');
-        await fireEvent.press(screen.getByText(MAIN_STREET.description));
+        await fireEvent.press(screen.getByText(MAIN_STREET.mainText));
         await act(async () => lateResponse.resolve([MAIN_SQUARE]));
         await settle();
         await rerender(<Harness />);
 
-        expect(screen.queryByText(MAIN_SQUARE.description)).toBeNull();
+        expect(screen.queryByText(MAIN_SQUARE.mainText)).toBeNull();
     });
 
     it('should not show predictions from a response that resolves after the text was cleared', async () => {
@@ -122,16 +136,16 @@ describe('LocationInput', () => {
         await fireEvent.changeText(input(), '');
         await act(async () => lateResponse.resolve([MAIN_SQUARE]));
 
-        expect(screen.queryByText(MAIN_SQUARE.description)).toBeNull();
+        expect(screen.queryByText(MAIN_SQUARE.mainText)).toBeNull();
         await settle();
-        expect(screen.queryByText(MAIN_SQUARE.description)).toBeNull();
+        expect(screen.queryByText(MAIN_SQUARE.mainText)).toBeNull();
     });
 
     it('should not refetch predictions when userLocation changes', async () => {
         mockGetPlacePredictions.mockResolvedValue([MAIN_STREET]);
         const { rerender } = await render(<Harness userLocation={HOME} />);
         await typeAndWaitForDebounce('Main');
-        await screen.findByText(MAIN_STREET.description);
+        await screen.findByText(MAIN_STREET.mainText);
 
         await rerender(<Harness userLocation={{ latitude: 40.75, longitude: -73.99 }} />);
         await settle();
@@ -145,7 +159,7 @@ describe('LocationInput', () => {
         await settle();
 
         expect(mockGetPlacePredictions).not.toHaveBeenCalled();
-        expect(screen.queryByText(MAIN_STREET.description)).toBeNull();
+        expect(screen.queryByText(MAIN_STREET.mainText)).toBeNull();
     });
 
     it('should not fetch when a reused row receives another participant value', async () => {
@@ -171,13 +185,19 @@ describe('LocationInput', () => {
         expect(screen.getByLabelText('Them, location')).toBe(input());
     });
 
-    it('should blend into its row in the inline style', async () => {
-        await render(<LocationInput value="" onChangeText={jest.fn()} placeholder="Enter location..." variant="inline" />);
+    it('should close the dropdown when the field loses focus', async () => {
+        mockGetPlacePredictions.mockResolvedValue([MAIN_STREET]);
+        await render(<Harness />);
+        await typeAndWaitForDebounce('Main');
+        await screen.findByText(MAIN_STREET.mainText);
 
-        expect(StyleSheet.flatten(input().props.style).backgroundColor).toBe('transparent');
+        await fireEvent(input(), 'blur');
+        await settle();
+
+        expect(screen.queryByText(MAIN_STREET.mainText)).toBeNull();
     });
 
-    it('should keep its filled field in the default style', async () => {
+    it('should draw its field filled', async () => {
         await render(<LocationInput value="" onChangeText={jest.fn()} placeholder="Enter location..." />);
 
         expect(StyleSheet.flatten(input().props.style).backgroundColor).toBe(COLORS.BACKGROUND);

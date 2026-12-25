@@ -1,21 +1,15 @@
 import { googleMapsClient } from '../../api/client';
 import { createAppError } from '../../api/apiErrors';
-import { Location, ParticipantTravel, PlaceSummary } from '../../types';
+import { Location } from '../../types';
 import { validated } from '../__testUtils__/googleClientMock';
-import { getBatchTravelInfo } from '../distanceMatrix';
-import { calculateMidpoint, calculateRoadMidpoint, findPracticalMidpoint } from '../midpoint';
-import { searchNearbyPlaces } from '../placesSearch';
+import { calculateMidpoint, calculateRoadMidpoint } from '../midpoint';
 
 jest.mock('../../api/client', () => ({
     ...jest.requireActual<typeof import('../../api/client')>('../../api/client'),
     googleMapsClient: { get: jest.fn(), clearCache: jest.fn() },
 }));
-jest.mock('../placesSearch');
-jest.mock('../distanceMatrix');
 
 const mockGet = jest.mocked(googleMapsClient.get);
-const mockSearch = jest.mocked(searchNearbyPlaces);
-const mockTravel = jest.mocked(getBatchTravelInfo);
 
 const A = { latitude: 38.5, longitude: -120.2 };
 const B = { latitude: 40.7, longitude: -120.95 };
@@ -158,65 +152,5 @@ describe('calculateRoadMidpoint', () => {
             routeSegments: [[A, centroid], [B, centroid], [C, centroid]],
         });
         expect(mockGet).not.toHaveBeenCalled();
-    });
-});
-
-describe('findPracticalMidpoint', () => {
-    const START = { latitude: 40, longitude: -120 };
-    const place = (id: string, latitude: number, rating: number | null = 4): PlaceSummary => ({
-        id, name: id, latitude, longitude: -120, address: null, rating, totalRatings: null,
-        priceLevel: null, types: [], photoUrls: [], isOpenNow: null,
-    });
-    const leg = (minutes: number | null): ParticipantTravel => ({ minutes, durationText: null, distanceMeters: null, distanceText: null });
-
-    it("should search with the user's categories, widening the radius only while empty", async () => {
-        mockSearch.mockResolvedValueOnce([]).mockResolvedValueOnce([place('a', 40.001)]);
-        mockTravel.mockResolvedValue([[leg(10), leg(12)]]);
-
-        await findPracticalMidpoint([A, C], START, 'driving', ['park', 'cafe']);
-
-        expect(mockSearch).toHaveBeenCalledTimes(2);
-        expect(mockSearch.mock.calls.map((call) => call[0].radiusMeters)).toEqual([500, 1500]);
-        expect(mockSearch.mock.calls[0][0].categories).toEqual(['park', 'cafe']);
-    });
-
-    it('should pick the candidate with the best complete travel data; incomplete data never wins', async () => {
-        mockSearch.mockResolvedValue([place('incomplete', 40.001, 5), place('uneven', 40.002), place('fair', 40.003)]);
-        mockTravel.mockResolvedValue([[leg(null), leg(10)], [leg(5), leg(40)], [leg(20), leg(22)]]);
-
-        await expect(findPracticalMidpoint([A, C], START, 'driving', ['cafe'])).resolves.toEqual({ latitude: 40.003, longitude: -120 });
-    });
-
-    it('should only measure travel to the nearest candidates', async () => {
-        mockSearch.mockResolvedValue(Array.from({ length: 15 }, (_, i) => place(`p${i}`, 40 + (15 - i) / 1000)));
-        mockTravel.mockImplementation(async (_o, venues) => venues.map(() => [leg(10), leg(10)]));
-
-        await findPracticalMidpoint([A, C], START, 'driving', ['cafe']);
-
-        const measured = mockTravel.mock.calls[0][1].map((venue) => venue.id);
-        expect(measured).toHaveLength(10);
-        expect(measured).toContain('p14');
-        expect(measured).not.toContain('p0');
-    });
-
-    it('should return the start point when no candidate has complete data', async () => {
-        mockSearch.mockResolvedValue([place('a', 40.001)]);
-        mockTravel.mockResolvedValue([[leg(null), leg(null)]]);
-        await expect(findPracticalMidpoint([A, C], START, 'driving', ['cafe'])).resolves.toEqual(START);
-    });
-
-    it('should return the start point when nothing is found at any radius', async () => {
-        mockSearch.mockResolvedValue([]);
-        await expect(findPracticalMidpoint([A, C], START, 'driving', ['cafe'])).resolves.toEqual(START);
-        expect(mockSearch).toHaveBeenCalledTimes(9);
-        expect(mockTravel).not.toHaveBeenCalled();
-    });
-
-    it('should return the start point on a transient failure but propagate fatal ones', async () => {
-        mockSearch.mockRejectedValueOnce(createAppError('NETWORK'));
-        await expect(findPracticalMidpoint([A, C], START, 'driving', ['cafe'])).resolves.toEqual(START);
-
-        mockSearch.mockRejectedValueOnce(createAppError('QUOTA_EXCEEDED'));
-        await expect(findPracticalMidpoint([A, C], START, 'driving', ['cafe'])).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
     });
 });

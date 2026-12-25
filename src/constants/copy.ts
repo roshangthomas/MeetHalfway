@@ -54,7 +54,15 @@ export const HOME_COPY = {
     CHANGE: 'Change',
     changeLabel: (address: string) => `Your location, ${address}. Change`,
     CHANGE_HINT: 'Opens a screen to change your starting location',
-    ENTER_LOCATION: 'Enter location...',
+    /** A person's row before they have an address. */
+    ADD_LOCATION: 'Add location',
+    /** "Them, 300 Webster St" or "Them, Add location". */
+    personRowLabel: (name: string, address: string) => `${name}, ${address}`,
+    EDIT_LOCATION_HINT: 'Opens a search for this person’s starting address',
+    /** The search field while one person's address is being looked up. */
+    addressFieldLabel: (name: string) => `Address for ${name}`,
+    DONE: 'Done',
+    DONE_HINT: 'Keeps what you typed and goes back to everyone’s locations',
     ADD_PERSON: 'Add person',
     ADD_PERSON_HINT: 'Adds another person to the search',
     removePerson: (name: string) => `Remove ${name}`,
@@ -69,6 +77,28 @@ export const HOME_COPY = {
     CATEGORIES_TITLE: 'What kind of place?',
     LAST_CATEGORY_HINT: 'At least one type of place stays selected',
     PRECISION_HINT: 'Asks to use your precise location',
+} as const;
+
+/** Address search: the suggestion list on Home and on the location screens. */
+export const ADDRESS_SEARCH_COPY = {
+    PLACEHOLDER: 'Search for an address or place',
+    HINT: 'Type a street address, a business or a landmark.',
+    SEARCHING: 'Searching…',
+    noMatches: (text: string) => `No matches for “${text.trim()}”`,
+    NO_MATCHES_HINT: 'Check the spelling, or try a nearby street or landmark.',
+    CLEAR: 'Clear',
+    CLEAR_HINT: 'Clears the address so you can type a new one',
+    SELECT_HINT: 'Uses this place as the starting point',
+    /** Screen-reader text for one suggestion: name, area and distance. */
+    suggestionLabel: (parts: readonly (string | null)[]) => parts.filter(Boolean).join(', '),
+    // Distance from the user, shown on the right of each suggestion.
+    miles: (value: string) => `${value} mi`,
+    kilometres: (value: string) => `${value} km`,
+    metres: (value: string) => `${value} m`,
+    // Screen-reader wording: whole words instead of "mi", "km" and "m".
+    a11yMiles: (value: string) => `${value} miles away`,
+    a11yKilometres: (value: string) => `${value} kilometres away`,
+    a11yMetres: (value: string) => `${value} metres away`,
 } as const;
 
 export const RESULTS_COPY = {
