@@ -239,6 +239,7 @@ describe('HomeScreen search progress', () => {
             search.finish({
                 kind: 'results',
                 restaurants: [],
+                moreVenues: [],
                 participants: [],
                 searchCenter: { latitude: 37.78, longitude: -122.34 },
             }),
@@ -247,6 +248,7 @@ describe('HomeScreen search progress', () => {
         expect(await screen.findByText('Results screen')).toBeTruthy();
         expect(navigationRef.getCurrentRoute()?.params).toEqual({
             restaurants: [],
+            moreVenues: [],
             participants: [],
             searchCenter: { latitude: 37.78, longitude: -122.34 },
             travelMode: 'driving',

@@ -9,7 +9,7 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { act, render, screen } from '@testing-library/react-native';
-import type { Participant, ParticipantTravel, Restaurant, RootStackParamList } from '../types';
+import type { Participant, ParticipantTravel, PlaceSummary, Restaurant, RootStackParamList } from '../types';
 import { SavedPlacesProvider } from '../providers/SavedPlacesProvider';
 import { ResultsScreen } from '../screens/ResultsScreen';
 
@@ -58,7 +58,7 @@ const DetailStub = ({ route }: NativeStackScreenProps<RootStackParamList, 'Resta
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-export const renderResults = async (restaurants: Restaurant[]) => {
+export const renderResults = async (restaurants: Restaurant[], moreVenues?: PlaceSummary[]) => {
     await render(
         <GestureHandlerRootView>
             <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
@@ -77,6 +77,7 @@ export const renderResults = async (restaurants: Restaurant[]) => {
     await act(async () =>
         navigationRef.navigate('Results', {
             restaurants,
+            moreVenues,
             participants: PARTICIPANTS,
             searchCenter: { latitude: 37.78, longitude: -122.34 },
             travelMode: 'driving',

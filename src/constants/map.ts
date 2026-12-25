@@ -17,6 +17,11 @@ export const FAIRNESS_THRESHOLDS = {
 } as const;
 
 export const MAX_RESULTS = {
+    /**
+     * Venues whose travel times are measured at a time: by the search, then by each "Show more".
+     * Each venue costs one billed Distance Matrix element per participant.
+     */
+    PER_BATCH: 5,
     PREDICTIONS: 5,
 } as const;
 

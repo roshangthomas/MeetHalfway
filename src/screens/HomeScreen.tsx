@@ -149,6 +149,7 @@ export const HomeScreen = ({ navigation, route }: HomeScreenProps) => {
         if (result.kind === 'results') {
             navigation.navigate('Results', {
                 restaurants: result.restaurants,
+                moreVenues: result.moreVenues,
                 participants: result.participants,
                 searchCenter: result.searchCenter,
                 travelMode,

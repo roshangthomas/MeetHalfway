@@ -1,21 +1,16 @@
 import { throwIfAborted } from '../api/apiErrors';
 import { ERROR_MESSAGES } from '../constants/messages';
-import { SEARCH_RADIUS } from '../constants/map';
+import { MAX_RESULTS, SEARCH_RADIUS } from '../constants/map';
 import { Location, Participant, PlaceCategory, PlaceSummary, Restaurant, TravelMode } from '../types';
 import { isAppError, isCancellation, toUserMessage } from '../utils/errors';
 import { haversineDistance } from '../utils/geo';
 import { logger } from '../utils/logger';
-import { getBatchTravelInfo } from './distanceMatrix';
+import { getBatchTravelInfo, type TravelBatchOptions } from './distanceMatrix';
 import { resolveLocation, reverseGeocodeAreaName } from './geocoding';
 import { calculateRoadMidpoint } from './midpoint';
 import { searchNearbyPlaces } from './placesSearch';
 import { scoreVenue } from './scoring';
 
-/**
- * Venues measured with Distance Matrix, nearest the center first. Each costs one billed element
- * per participant, and every result shown is one of them.
- */
-const MAX_TRAVEL_CANDIDATES = 10;
 const USER_NAME = 'You';
 
 export interface MeetingSearchInput {
@@ -26,7 +21,14 @@ export interface MeetingSearchInput {
 }
 
 export type MeetingSearchResult =
-    | { kind: 'results'; restaurants: Restaurant[]; participants: Participant[]; searchCenter: Location }
+    | {
+          kind: 'results';
+          restaurants: Restaurant[];
+          /** The other venues found, nearest the center first, for `measureVenues` on request. */
+          moreVenues: PlaceSummary[];
+          participants: Participant[];
+          searchCenter: Location;
+      }
     | { kind: 'empty'; message: string }
     | { kind: 'error'; message: string };
 
@@ -69,11 +71,31 @@ async function findVenues(center: Location, categories: PlaceCategory[], signal?
     return [];
 }
 
-const nearestTo = (center: Location, venues: PlaceSummary[], limit: number): PlaceSummary[] => {
+const nearestFirst = (center: Location, venues: PlaceSummary[]): PlaceSummary[] => {
     const distance = (venue: PlaceSummary) =>
         haversineDistance(center.latitude, center.longitude, venue.latitude, venue.longitude);
-    return [...venues].sort((a, b) => distance(a) - distance(b)).slice(0, limit);
+    return [...venues].sort((a, b) => distance(a) - distance(b));
 };
+
+const knownLocations = (participants: Participant[]): Location[] =>
+    participants.flatMap((participant) => (participant.location ? [participant.location] : []));
+
+/**
+ * Looks up every participant's travel time to each venue and scores it, in the order given.
+ * Rejects with an AppError when no travel time could be looked up.
+ */
+export async function measureVenues(
+    participants: Participant[],
+    venues: PlaceSummary[],
+    travelMode: TravelMode,
+    options: TravelBatchOptions = {}
+): Promise<Restaurant[]> {
+    const travel = await getBatchTravelInfo(knownLocations(participants), venues, travelMode, options);
+    return venues.map((venue, index) => {
+        const venueTravel = travel[index] ?? [];
+        return { ...venue, travel: venueTravel, ...scoreVenue(venueTravel, venue.rating) };
+    });
+}
 
 async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSignal): Promise<MeetingSearchResult> {
     const { travelMode, categories } = input;
@@ -86,8 +108,7 @@ async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSi
     throwIfAborted(signal);
     emit({ step: 'resolved', participants });
 
-    const locations = [input.user.location, ...participants.slice(1).flatMap((p) => (p.location ? [p.location] : []))];
-    const route = await calculateRoadMidpoint(locations, travelMode, signal);
+    const route = await calculateRoadMidpoint(knownLocations(participants), travelMode, signal);
     throwIfAborted(signal);
     emit({ step: 'route', totalDurationMinutes: route.totalDurationMinutes, routeSegments: route.routeSegments });
 
@@ -105,22 +126,22 @@ async function runSearch(input: MeetingSearchInput, emit: Emit, signal?: AbortSi
         return { kind: 'empty', message: ERROR_MESSAGES.NO_PLACES_FOUND };
     }
 
-    const candidates = nearestTo(searchCenter, venues, MAX_TRAVEL_CANDIDATES);
+    const ordered = nearestFirst(searchCenter, venues);
+    const candidates = ordered.slice(0, MAX_RESULTS.PER_BATCH);
     emit({ step: 'travelTimes', completed: 0, total: candidates.length });
-    const travel = await getBatchTravelInfo(locations, candidates, travelMode, {
+    const measured = await measureVenues(participants, candidates, travelMode, {
         signal,
         onProgress: (completed, total) => emit({ step: 'travelTimes', completed, total }),
     });
     throwIfAborted(signal);
 
-    const restaurants: Restaurant[] = candidates
-        .map((venue, index) => {
-            const venueTravel = travel[index] ?? [];
-            return { ...venue, travel: venueTravel, ...scoreVenue(venueTravel, venue.rating) };
-        })
-        .sort((a, b) => b.score - a.score);
-
-    return { kind: 'results', restaurants, participants, searchCenter };
+    return {
+        kind: 'results',
+        restaurants: measured.sort((a, b) => b.score - a.score),
+        moreVenues: ordered.slice(MAX_RESULTS.PER_BATCH),
+        participants,
+        searchCenter,
+    };
 }
 
 /**

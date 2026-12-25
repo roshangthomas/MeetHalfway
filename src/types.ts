@@ -93,6 +93,8 @@ export type RootStackParamList = {
     } | undefined;
     Results: {
         restaurants: Restaurant[];
+        /** Found but not measured yet, nearest the midpoint first; "Show more" measures them. */
+        moreVenues?: PlaceSummary[];
         participants: Participant[];
         /** The point the venues were searched around. */
         searchCenter: Location;

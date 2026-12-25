@@ -5,11 +5,14 @@ import BottomSheet, { BottomSheetFlatList, type BottomSheetFlatListMethods } fro
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FilterModal } from '../components/FilterModal';
+import { NoFilterMatches } from '../components/results/NoFilterMatches';
 import { ResultRow } from '../components/results/ResultRow';
 import { ResultsMap } from '../components/results/ResultsMap';
 import { ResultsSheetHandle } from '../components/results/ResultsSheetHandle';
 import { ResultsSummaryBar } from '../components/results/ResultsSummaryBar';
+import { ShowMoreFooter } from '../components/results/ShowMoreFooter';
 import { SortChips } from '../components/results/SortChips';
+import { useMoreResults } from '../components/results/useMoreResults';
 import { usePinnedResult } from '../components/results/usePinnedResult';
 import { useResultSelection } from '../components/results/useResultSelection';
 import {
@@ -26,6 +29,7 @@ import {
     filterRestaurants,
     hapticLight,
     hapticSelection,
+    logger,
     placesCountTitle,
     sortRestaurants,
     type RestaurantFilters,
@@ -44,11 +48,9 @@ const NO_CATEGORIES: never[] = [];
 
 const keyExtractor = (restaurant: Restaurant) => restaurant.id;
 
-/** Shown in the sheet when the filters exclude every place. */
-const NoFilterMatches = () => <Text style={styles.empty}>{RESULTS_COPY.NO_FILTER_MATCHES}</Text>;
-
 export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
-    const { restaurants, participants, searchCenter, travelMode, categories = NO_CATEGORIES } = route.params;
+    const { participants, searchCenter, travelMode, categories = NO_CATEGORIES } = route.params;
+    const { restaurants, hasMore, isLoadingMore, moreError, showMore } = useMoreResults(route.params);
     const insets = useSafeAreaInsets();
     const { height: windowHeight } = useWindowDimensions();
     const listRef = useRef<BottomSheetFlatListMethods>(null);
@@ -85,6 +87,13 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
         resetSelection();
         showTopOfPinnedList();
     }, [resetSelection, showTopOfPinnedList]);
+
+    const handleShowMore = useCallback(() => {
+        const addPlaces = async () => {
+            if (await showMore()) showTopOfList();
+        };
+        addPlaces().catch((error: unknown) => logger.error('Show more failed:', error));
+    }, [showMore, showTopOfList]);
 
     const handleSortChange = useCallback(
         (option: SortOption) => {
@@ -238,6 +247,11 @@ export const ResultsScreen = ({ route, navigation }: ResultsScreenProps) => {
                         removeClippedSubviews
                         contentContainerStyle={listContentStyle}
                         ListEmptyComponent={NoFilterMatches}
+                        ListFooterComponent={
+                            hasMore ? (
+                                <ShowMoreFooter isLoading={isLoadingMore} errorMessage={moreError} onPress={handleShowMore} />
+                            ) : undefined
+                        }
                     />
                 </BottomSheet>
                 <FilterModal
@@ -280,12 +294,5 @@ const styles = StyleSheet.create({
     divider: {
         height: StyleSheet.hairlineWidth,
         backgroundColor: COLORS.SKELETON,
-    },
-    empty: {
-        fontSize: TYPE_SCALE.BODY,
-        color: COLORS.TEXT_SECONDARY,
-        textAlign: 'center',
-        paddingHorizontal: SPACING.XL,
-        paddingVertical: SPACING.XXL,
     },
 });
